@@ -74,14 +74,23 @@
             <div>
                 <span class="block text-xs text-slate-500">Affected Asset</span>
                 <strong class="text-sm text-blue-400 font-mono mt-1 block">{{ $ticket->asset->name ?? 'N/A' }}</strong>
+                @if($ticket->asset?->serial_number)
+                <span class="text-xs font-mono text-amber-400/90 mt-0.5 block">S/N: {{ $ticket->asset->serial_number }}</span>
+                @endif
             </div>
             <div>
-                <span class="block text-xs text-slate-500">Category</span>
-                <span class="text-sm text-slate-300 mt-1 block">{{ $ticket->category }}</span>
+                <span class="block text-xs text-slate-500">Client Requester</span>
+                <strong class="text-sm text-white mt-1 block">{{ $ticket->client->name ?? 'Unknown Requester' }}</strong>
+                @if($ticket->client?->email)
+                <a href="mailto:{{ $ticket->client->email }}" class="inline-flex items-center gap-1 text-xs font-mono text-blue-400 hover:text-blue-300 underline underline-offset-2 mt-0.5">
+                    <i data-lucide="mail" class="w-3 h-3"></i>
+                    <span>{{ $ticket->client->email }}</span>
+                </a>
+                @endif
             </div>
             <div>
-                <span class="block text-xs text-slate-500">Reported At</span>
-                <span class="text-sm text-slate-300 mt-1 block">{{ $ticket->created_at->format('Y-m-d h:i A') }}</span>
+                <span class="block text-xs text-slate-500">Category &amp; Reported At</span>
+                <span class="text-sm text-slate-300 mt-1 block">{{ $ticket->category }} &bull; {{ $ticket->created_at->format('Y-m-d h:i A') }}</span>
             </div>
         </div>
 

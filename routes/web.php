@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\TechWorkspaceController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,6 +14,31 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 // Authenticated Routes
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    // Unified Database Notification Routes (All Authenticated Portals)
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.readAll');
+
+    // Admin Portal Routes (Strictly Protected by auth + role:admin)
+    Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->group(function () {
+        Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
+        Route::post('/tickets/{ticket}/assign', [AdminController::class, 'assignTicket'])->name('tickets.assign');
+
+        Route::get('/companies', [AdminController::class, 'companies'])->name('companies.index');
+        Route::post('/companies', [AdminController::class, 'storeCompany'])->name('companies.store');
+        Route::put('/companies/{company}', [AdminController::class, 'updateCompany'])->name('companies.update');
+
+        Route::get('/assets', [AdminController::class, 'assets'])->name('assets.index');
+        Route::post('/assets', [AdminController::class, 'storeAsset'])->name('assets.store');
+        Route::put('/assets/{asset}', [AdminController::class, 'updateAsset'])->name('assets.update');
+
+        Route::get('/users', [AdminController::class, 'users'])->name('users.index');
+        Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
+        Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
+        Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
+
+        Route::get('/sla-reports', [AdminController::class, 'slaReports'])->name('sla.reports');
+    });
 
     // Technician Routes (Protected by role:tech)
     Route::prefix('tech')->name('tech.')->middleware('role:tech')->group(function () {

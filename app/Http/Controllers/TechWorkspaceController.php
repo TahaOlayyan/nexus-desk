@@ -3,23 +3,30 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ticket;
+use App\Models\User;
+use App\Notifications\TicketActivityNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class TechWorkspaceController extends Controller
 {
-    // 1. Technician Command Center (Live Ops: KPI Bar, Active Tasks, Open Queue)
+    // 1. Technician Command Center (Live Ops: KPI Bar, Focus Mode Active Dispatch, Open Queue)
     public function index()
     {
         $techId = Auth::id();
 
-        $myTasks = Ticket::with(['company', 'asset'])
+        $activeTicket = Ticket::with(['company', 'asset', 'client'])
             ->where('tech_id', $techId)
             ->where('status', 'In Progress')
-            ->orderBy('priority', 'asc')
             ->latest('assigned_at')
-            ->get();
+            ->first();
+
+        $isBusy = $activeTicket !== null;
 
         $openQueue = Ticket::with(['company', 'asset'])
             ->where('status', 'Open')
@@ -32,7 +39,7 @@ class TechWorkspaceController extends Controller
             ->where('status', 'Resolved')
             ->get(['id', 'priority', 'sla_breached', 'assigned_at', 'resolved_at']);
 
-        $activeCount = $myTasks->count();
+        $activeCount = $isBusy ? 1 : 0;
         $openQueueCount = $openQueue->count();
         $resolvedCount = $resolvedTickets->count();
 
@@ -68,7 +75,8 @@ class TechWorkspaceController extends Controller
         };
 
         return view('tech.workspace', compact(
-            'myTasks',
+            'activeTicket',
+            'isBusy',
             'openQueue',
             'activeCount',
             'openQueueCount',
@@ -92,20 +100,78 @@ class TechWorkspaceController extends Controller
         return view('tech.history', compact('resolvedHistory'));
     }
 
-    // 3. Claim an Open Ticket (Assign to Me)
+    // 3. Claim an Open Ticket (Assign to Me — Strictly Enforces Single-Ticket Lock)
     public function claim(Ticket $ticket)
     {
-        if (!is_null($ticket->tech_id) || $ticket->status !== 'Open') {
-            return back()->withErrors(['error' => 'This ticket has already been claimed by another technician.']);
+        $techId = Auth::id();
+
+        $outcome = DB::transaction(function () use ($techId, $ticket): array {
+            $tech = User::whereKey($techId)->lockForUpdate()->first();
+            $lockedTicket = Ticket::whereKey($ticket->id)->lockForUpdate()->first();
+
+            $activeInProgressCount = Ticket::where('tech_id', $techId)
+                ->where('status', 'In Progress')
+                ->count();
+
+            if ($activeInProgressCount > 0) {
+                return ['status' => 'busy'];
+            }
+
+            if (! $lockedTicket || $lockedTicket->status !== 'Open' || $lockedTicket->tech_id !== null) {
+                return ['status' => 'unavailable'];
+            }
+
+            $lockedTicket->update([
+                'tech_id'     => $tech->id,
+                'status'      => 'In Progress',
+                'assigned_at' => now(),
+            ]);
+
+            return [
+                'status' => 'claimed',
+                'ticket' => $lockedTicket,
+                'tech'   => $tech,
+            ];
+        });
+
+        if ($outcome['status'] === 'busy') {
+            $message = 'You already have an active ticket. Resolve or release it before claiming another.';
+
+            return back()
+                ->with('error', $message)
+                ->withErrors(['error' => $message]);
         }
 
-        $ticket->update([
-            'tech_id'     => Auth::id(),
-            'status'      => 'In Progress',
-            'assigned_at' => now(),
-        ]);
+        if ($outcome['status'] === 'unavailable') {
+            $message = 'This ticket has already been claimed by another technician.';
 
-        return back()->with('success', 'Ticket TCK-' . str_pad($ticket->id, 4, '0', STR_PAD_LEFT) . ' claimed and moved to your active tasks.');
+            return back()
+                ->with('error', $message)
+                ->withErrors(['error' => $message]);
+        }
+
+        /** @var Ticket $claimedTicket */
+        $claimedTicket = $outcome['ticket'];
+        /** @var User $techUser */
+        $techUser = $outcome['tech'];
+
+        $ticketCode = 'TCK-' . str_pad((string) $claimedTicket->id, 4, '0', STR_PAD_LEFT);
+
+        if (Schema::hasTable('notifications')) {
+            $claimedTicket->loadMissing('client');
+            if ($claimedTicket->client) {
+                $claimedTicket->client->notify(new TicketActivityNotification(
+                    ticketId: $claimedTicket->id,
+                    ticketCode: $ticketCode,
+                    title: "Ticket {$ticketCode} Claimed",
+                    message: $techUser->name . ' has claimed your ticket and started active troubleshooting.',
+                    type: 'info',
+                    url: route('client.dashboard'),
+                ));
+            }
+        }
+
+        return back()->with('success', 'Ticket ' . $ticketCode . ' claimed and moved to your active dispatch.');
     }
 
     // 4. Release / Unassign Ticket Back to Global Open Queue
@@ -140,8 +206,25 @@ class TechWorkspaceController extends Controller
             'worklog_notes' => '[ESCALATED BY ' . Auth::user()->name . ']: ' . $request->escalation_reason,
         ]);
 
+        $ticketCode = 'TCK-' . str_pad((string) $ticket->id, 4, '0', STR_PAD_LEFT);
+
+        if (Schema::hasTable('notifications')) {
+            $ticket->loadMissing('company');
+            $admins = User::where('role', 'admin')->get();
+            if ($admins->isNotEmpty()) {
+                Notification::send($admins, new TicketActivityNotification(
+                    ticketId: $ticket->id,
+                    ticketCode: $ticketCode,
+                    title: "Ticket {$ticketCode} Escalated",
+                    message: Auth::user()->name . ' escalated ' . $ticketCode . ' (' . ($ticket->company?->name ?? 'Tenant') . '): ' . Str::limit($request->escalation_reason, 75),
+                    type: 'warning',
+                    url: route('admin.dashboard'),
+                ));
+            }
+        }
+
         return redirect()->route('tech.workspace')
-            ->with('warning', 'Ticket TCK-' . str_pad($ticket->id, 4, '0', STR_PAD_LEFT) . ' has been escalated for Tier 2 / Management review.');
+            ->with('warning', 'Ticket ' . $ticketCode . ' has been escalated for Tier 2 / Management review.');
     }
 
     // 6. Show Ticket Resolution & Worklog Screen
@@ -178,8 +261,37 @@ class TechWorkspaceController extends Controller
             'resolved_at'   => now(),
         ]);
 
+        $ticketCode = 'TCK-' . str_pad((string) $ticket->id, 4, '0', STR_PAD_LEFT);
+
+        if (Schema::hasTable('notifications')) {
+            $ticket->loadMissing(['client', 'company', 'asset']);
+
+            if ($ticket->client) {
+                $ticket->client->notify(new TicketActivityNotification(
+                    ticketId: $ticket->id,
+                    ticketCode: $ticketCode,
+                    title: "Ticket {$ticketCode} Resolved",
+                    message: 'Your incident on ' . ($ticket->asset?->name ?? 'your asset') . ' was resolved by ' . Auth::user()->name . '.',
+                    type: 'success',
+                    url: route('client.dashboard'),
+                ));
+            }
+
+            $admins = User::where('role', 'admin')->get();
+            if ($admins->isNotEmpty()) {
+                Notification::send($admins, new TicketActivityNotification(
+                    ticketId: $ticket->id,
+                    ticketCode: $ticketCode,
+                    title: "Ticket {$ticketCode} Resolved",
+                    message: Auth::user()->name . " resolved {$ticketCode} for " . ($ticket->company?->name ?? 'Tenant') . '.',
+                    type: 'success',
+                    url: route('admin.dashboard'),
+                ));
+            }
+        }
+
         return redirect()->route('tech.workspace')
-            ->with('success', 'Ticket TCK-' . str_pad($ticket->id, 4, '0', STR_PAD_LEFT) . ' marked as resolved and worklog saved!');
+            ->with('success', 'Ticket ' . $ticketCode . ' marked as resolved and worklog saved!');
     }
 
     // 8. Technician Settings Page

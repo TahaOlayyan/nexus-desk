@@ -2,9 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Ticket;
+use App\Models\User;
+use App\Notifications\TicketActivityNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class ClientController extends Controller
 {
@@ -41,13 +48,16 @@ class ClientController extends Controller
         // التحقق من المدخلات
         $request->validate([
             'category' => 'required|string',
-            'asset_id' => 'required|exists:assets,id',
+            'asset_id' => [
+                'required',
+                Rule::exists('assets', 'id')->where(fn ($query) => $query->where('company_id', $user->company_id)),
+            ],
             'priority' => 'required|in:P1,P2,P3',
             'description' => 'required|string|max:1000',
         ]);
 
         // إنشاء التذكرة وربطها بالداتابيس
-        \App\Models\Ticket::create([
+        $ticket = Ticket::create([
             'company_id' => $user->company_id,
             'asset_id' => $request->asset_id,
             'client_id' => $user->id,
@@ -58,6 +68,23 @@ class ClientController extends Controller
             'description' => $request->description,
             'sla_breached' => false,
         ]);
+
+        if (Schema::hasTable('notifications')) {
+            $ticketCode = 'TCK-' . str_pad((string) $ticket->id, 4, '0', STR_PAD_LEFT);
+            $companyName = $user->company?->name ?? 'Client Branch';
+            $admins = User::where('role', 'admin')->get();
+
+            if ($admins->isNotEmpty()) {
+                Notification::send($admins, new TicketActivityNotification(
+                    ticketId: $ticket->id,
+                    ticketCode: $ticketCode,
+                    title: "New {$ticket->priority} Ticket Opened",
+                    message: "{$companyName} submitted {$ticketCode} ({$ticket->category}): " . Str::limit($ticket->description, 65),
+                    type: $ticket->priority === 'P1' ? 'danger' : 'info',
+                    url: route('admin.dashboard'),
+                ));
+            }
+        }
 
         return redirect()->route('client.dashboard')->with('success', 'Ticket created successfully!');
     }
