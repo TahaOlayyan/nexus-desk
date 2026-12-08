@@ -20,13 +20,13 @@ class Sprint3AdminPortalTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertEquals(4, Company::count());
-        $this->assertEquals(7, User::count());
-        $this->assertEquals(10, Asset::count());
-        $this->assertEquals(12, Ticket::count());
-        $this->assertEquals(5, Ticket::where('status', 'Open')->whereNull('tech_id')->count());
+        $this->assertEquals(8, User::count());
+        $this->assertEquals(12, Asset::count());
+        $this->assertEquals(14, Ticket::count());
+        $this->assertEquals(4, Ticket::where('status', 'Open')->whereNull('tech_id')->count());
         $this->assertEquals(1, Ticket::where('status', 'In Progress')->count());
         $this->assertEquals(2, Ticket::where('status', 'Escalated')->count());
-        $this->assertEquals(4, Ticket::where('status', 'Resolved')->count());
+        $this->assertEquals(7, Ticket::where('status', 'Resolved')->count());
 
         $this->post('/login', [
             'email'    => 'admin@nexusdesk.com',

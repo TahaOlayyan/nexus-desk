@@ -25,8 +25,8 @@ class SingleTicketLockTest extends TestCase
             ->get(route('tech.workspace'))
             ->assertOk()
             ->assertSee('1 / 1 — Busy')
-            ->assertSee('TCK-0006')
-            ->assertSee('AB-ORCL-EXA-02')
+            ->assertSee('TCK-0013')
+            ->assertSee('AB-CSCO-9300-01')
             ->assertSee('Ahmad Mansour')
             ->assertSee('mailto:client@arabbank.com', false)
             ->assertSee('Locked — Finish Active Task');
@@ -137,18 +137,19 @@ class SingleTicketLockTest extends TestCase
         $openTicket = Ticket::where('status', 'Open')->whereNull('tech_id')->firstOrFail();
         $resolvedTicket = Ticket::where('status', 'Resolved')->firstOrFail();
 
-        // Admin Dashboard & Users table reflect live 1/2 availability and TCK-0006 lock
+        // Admin Dashboard & Users table reflect live 2/3 availability and TCK-0013 lock
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('1 / 2 Available')
+            ->assertSee('2 / 3 Available')
             ->assertSee('Mohammad Khoury (Available)')
-            ->assertSee('Zaid Al-Masri (Busy — TCK-0006)');
+            ->assertSee('Tariq Al-Omari (Available)')
+            ->assertSee('Zaid Al-Masri (Busy — TCK-0013)');
 
         $this->actingAs($admin)
             ->get(route('admin.users.index'))
             ->assertOk()
-            ->assertSee('Busy — TCK-0006')
+            ->assertSee('Busy — TCK-0013')
             ->assertSee('Available');
 
         // 1. Force Assign to BUSY tech -> rejected with validation error
@@ -176,7 +177,7 @@ class SingleTicketLockTest extends TestCase
         $resolvedTicket->refresh();
         $this->assertEquals('Resolved', $resolvedTicket->status);
 
-        // 3. Force Assign to AVAILABLE tech -> succeeds and updates KPI to 0 / 2 Available
+        // 3. Force Assign to AVAILABLE tech -> succeeds and updates KPI to 1 / 3 Available
         $this->actingAs($admin)
             ->post(route('admin.tickets.assign', $openTicket), [
                 'tech_id' => $availableTech->id,
@@ -192,6 +193,6 @@ class SingleTicketLockTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('0 / 2 Available');
+            ->assertSee('1 / 3 Available');
     }
 }

@@ -1,28 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
     <defs>
-        <linearGradient id="nx-petrol-bg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#08242C"/>
-            <stop offset="52%" stop-color="#0D4A54"/>
-            <stop offset="100%" stop-color="#14B8A6"/>
+        <linearGradient id="nx-bg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#102A33"/>
+            <stop offset="100%" stop-color="#0E4F56"/>
         </linearGradient>
-        <linearGradient id="nx-glass-sheen" x1="32" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#F8FAFC" stop-opacity="0.20"/>
+        <linearGradient id="nx-sheen" x1="32" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#F8FAFC" stop-opacity="0.18"/>
             <stop offset="100%" stop-color="#F8FAFC" stop-opacity="0"/>
         </linearGradient>
+        <clipPath id="nx-clip"><rect x="32" y="19" width="23" height="26"/></clipPath>
     </defs>
 
-    <!-- Deep Petrol-to-Teal Squircle Base -->
-    <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#nx-petrol-bg)"/>
+    <!-- Deep-petrol squircle -->
+    <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#nx-bg)"/>
 
-    <!-- Top Glass Specular Sheen -->
-    <path d="M18 3.5H46C53.732 3.5 60 9.768 60 17.5V27C48 31.5 16 31.5 4 27V17.5C4 9.768 10.268 3.5 18 3.5Z" fill="url(#nx-glass-sheen)"/>
+    <!-- Top glass sheen -->
+    <path d="M18 3.5H46C53.732 3.5 60 9.768 60 17.5V27C48 31.5 16 31.5 4 27V17.5C4 9.768 10.268 3.5 18 3.5Z" fill="url(#nx-sheen)"/>
 
-    <!-- Brushed Silver Inner Rim -->
-    <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="#E2E8F0" stroke-opacity="0.24" stroke-width="1.5"/>
+    <!-- Brushed-silver inner rim -->
+    <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="#E2E8F0" stroke-opacity="0.22" stroke-width="1.5"/>
 
-    <!-- Geometric 'N' in Crisp Platinum -->
+    <!-- N: platinum -->
     <path d="M11 45V19H16.4L25 34.8V19H30V45H24.6L16 29.2V45H11Z" fill="#F8FAFC"/>
 
-    <!-- Geometric 'X' in Luminous Mint-Teal -->
-    <path d="M34 19H39.8L43.5 26.3L47.2 19H53L46.4 32L53 45H47.2L43.5 37.7L39.8 45H34L40.6 32L34 19Z" fill="#5EEAD4"/>
+    <!-- X: split-cut. Platinum stroke runs through; the mint-silver stroke is cut at the intersection -->
+    <g clip-path="url(#nx-clip)" stroke-width="5.6">
+        <path d="M54.2 16.5L46.09 28.26" stroke="#5EEAD4"/>
+        <path d="M40.91 35.74L32.8 47.5" stroke="#5EEAD4"/>
+        <path d="M32.8 16.5L54.2 47.5" stroke="#F8FAFC"/>
+    </g>
 </svg>

@@ -17,7 +17,7 @@ class DatabaseSeeder extends Seeder
         $password = Hash::make('password123');
 
         // =====================================================================
-        // 1. Companies (4 Tenants — Balanced SLA Tiers)
+        // 1. Enterprise Companies (4 Tenants — Balanced SLA Tiers)
         // =====================================================================
         $arabBank = Company::create([
             'name'                 => 'Arab Bank',
@@ -44,7 +44,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // =====================================================================
-        // 2. Users (7 Accounts — 1 Admin, 2 Field Techs, 4 Tenant Clients)
+        // 2. Users (8 Accounts — 1 Admin, 3 Field Techs, 4 Tenant Clients)
         // =====================================================================
         User::create([
             'company_id' => null,
@@ -66,6 +66,14 @@ class DatabaseSeeder extends Seeder
             'company_id' => null,
             'name'       => 'Mohammad Khoury',
             'email'      => 'tech2@nexusdesk.com',
+            'password'   => $password,
+            'role'       => 'tech',
+        ]);
+
+        $tech3 = User::create([
+            'company_id' => null,
+            'name'       => 'Tariq Al-Omari',
+            'email'      => 'tech3@nexusdesk.com',
             'password'   => $password,
             'role'       => 'tech',
         ]);
@@ -103,7 +111,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // =====================================================================
-        // 3. Assets (10 Total Across All Categories & Statuses)
+        // 3. Enterprise Assets (12 Total — 3 per Company, All Categories & Statuses)
         // =====================================================================
         // Arab Bank (3)
         $abSwitch = Asset::create([
@@ -155,7 +163,7 @@ class DatabaseSeeder extends Seeder
             'status'        => 'Faulty',
         ]);
 
-        // Orange Jordan (2)
+        // Orange Jordan (3)
         $orRouter = Asset::create([
             'company_id'    => $orange->id,
             'name'          => 'Juniper MX480 Edge Router',
@@ -172,7 +180,15 @@ class DatabaseSeeder extends Seeder
             'status'        => 'Maintenance',
         ]);
 
-        // Nova (2)
+        $orUmbrella = Asset::create([
+            'company_id'    => $orange->id,
+            'name'          => 'Cisco Umbrella DNS Gateway',
+            'serial_number' => 'OR-CSCO-DNS-03',
+            'category'      => 'Security',
+            'status'        => 'Operational',
+        ]);
+
+        // Nova (3)
         $nvPbx = Asset::create([
             'company_id'    => $nova->id,
             'name'          => 'Avaya IP Office Call Center PBX',
@@ -189,190 +205,33 @@ class DatabaseSeeder extends Seeder
             'status'        => 'Operational',
         ]);
 
-        // =====================================================================
-        // 4. Tickets (12 Total — Strictly Obeying Single-Ticket Lock)
-        //    - 5 Open (Unassigned across all 4 companies, 25m to 6h ago)
-        //    - 1 In Progress (TCK-0006 assigned to tech1; tech2 starts Available)
-        //    - 2 Escalated (1 Arab Bank SLA Breached, 1 Orange Jordan)
-        //    - 4 Resolved (1 per company, split across tech1 & tech2, 1 Breached)
-        // =====================================================================
-
-        // --- A. 5 Open Unassigned Tickets (IDs 1–5) ---
-        $this->seedTicket([
-            'company_id'   => $arabBank->id,
-            'asset_id'     => $abSwitch->id,
-            'client_id'    => $arabBankClient->id,
-            'tech_id'      => null,
-            'category'     => 'Network',
-            'priority'     => 'P1',
-            'status'       => 'Open',
-            'description'  => 'BGP peering session flapping intermittently on primary WAN uplink affecting ATM settlement traffic.',
-            'sla_breached' => false,
-        ], now()->subMinutes(95));
-
-        $this->seedTicket([
-            'company_id'   => $zain->id,
-            'asset_id'     => $znErp->id,
-            'client_id'    => $zainClient->id,
-            'tech_id'      => null,
-            'category'     => 'Software',
-            'priority'     => 'P1',
-            'status'       => 'Open',
-            'description'  => 'Core Billing ERP batch rating service throwing HTTP 503 timeouts during subscriber invoice generation.',
-            'sla_breached' => true, // 6h elapsed > 180m Gold SLA
-        ], now()->subHours(6));
-
-        $this->seedTicket([
-            'company_id'   => $orange->id,
-            'asset_id'     => $orRouter->id,
-            'client_id'    => $orangeClient->id,
-            'tech_id'      => null,
-            'category'     => 'Network',
-            'priority'     => 'P2',
-            'status'       => 'Open',
-            'description'  => 'OSPF neighbor adjacency dropping periodically on regional distribution interface xe-0/1/2.',
-            'sla_breached' => false,
-        ], now()->subHours(3));
-
-        $this->seedTicket([
-            'company_id'   => $zain->id,
-            'asset_id'     => $znFirewall->id,
-            'client_id'    => $zainClient->id,
-            'tech_id'      => null,
-            'category'     => 'Network',
-            'priority'     => 'P2',
-            'status'       => 'Open',
-            'description'  => 'Site-to-site IPsec VPN tunnel experiencing intermittent packet loss between Amman HQ and disaster recovery site.',
-            'sla_breached' => false,
-        ], now()->subMinutes(110));
-
-        $this->seedTicket([
-            'company_id'   => $nova->id,
-            'asset_id'     => $nvCrm->id,
-            'client_id'    => $novaClient->id,
-            'tech_id'      => null,
-            'category'     => 'Software',
-            'priority'     => 'P3',
-            'status'       => 'Open',
-            'description'  => 'Supervisor live call-queue dashboard widget failing to auto-refresh agent wrap-up metrics.',
-            'sla_breached' => false,
-        ], now()->subMinutes(25));
-
-        // --- B. 1 In Progress Ticket (TCK-0006 on tech1; tech2 has 0 In Progress) ---
-        $this->seedTicket([
-            'company_id'   => $arabBank->id,
-            'asset_id'     => $abExadata->id,
-            'client_id'    => $arabBankClient->id,
-            'tech_id'      => $tech1->id,
-            'category'     => 'Hardware',
-            'priority'     => 'P1',
-            'status'       => 'In Progress',
-            'description'  => 'Redundant hot-swap power supply unit #2 fault alarm triggered on primary Exadata storage cell. Immediate PSU module verification and cell health check required.',
-            'sla_breached' => false,
-            'assigned_at'  => now()->subMinutes(50),
-        ], now()->subMinutes(85));
-
-        // --- C. 2 Escalated Tickets (Arab Bank + Orange Jordan, 1 SLA Breached) ---
-        $this->seedTicket([
-            'company_id'    => $arabBank->id,
-            'asset_id'      => $abFirewall->id,
-            'client_id'     => $arabBankClient->id,
-            'tech_id'       => $tech1->id,
-            'category'      => 'Network',
-            'priority'      => 'P1',
-            'status'        => 'Escalated',
-            'description'   => 'HA active/passive cluster split-brain detected on perimeter firewall after security profile push.',
-            'worklog_notes' => '[ESCALATED BY Zaid Al-Masri]: Verified HA1/HA2 heartbeat links physically intact; control-plane daemon crashing on passive node. Escalating for Senior Security Architect intervention.',
-            'sla_breached'  => true, // 5h elapsed > 120m Gold SLA
-            'assigned_at'   => now()->subMinutes(260),
-        ], now()->subHours(5));
-
-        $this->seedTicket([
-            'company_id'    => $orange->id,
-            'asset_id'      => $orProliant->id,
-            'client_id'     => $orangeClient->id,
-            'tech_id'       => $tech2->id,
+        $nvUps = Asset::create([
+            'company_id'    => $nova->id,
+            'name'          => 'APC Smart-UPS 5000VA Rack',
+            'serial_number' => 'NV-APC-UPS-03',
             'category'      => 'Hardware',
-            'priority'      => 'P2',
-            'status'        => 'Escalated',
-            'description'   => 'Virtualization host reporting uncorrectable ECC memory machine-check exceptions on DIMM slots A2 and B2.',
-            'worklog_notes' => '[ESCALATED BY Mohammad Khoury]: Reseated DDR4 ECC modules and ran iLO hardware diagnostics; memory controller channel B still logging errors. Requires vendor RMA motherboard replacement.',
-            'sla_breached'  => false,
-            'assigned_at'   => now()->subMinutes(160),
-        ], now()->subMinutes(195));
+            'status'        => 'Faulty',
+        ]);
 
-        // --- D. 4 Resolved Tickets (1 per company, split between tech1 & tech2, 1 SLA Breached) ---
-        $this->seedTicket([
-            'company_id'    => $arabBank->id,
-            'asset_id'      => $abSwitch->id,
-            'client_id'     => $arabBankClient->id,
-            'tech_id'       => $tech1->id,
-            'category'      => 'Network',
-            'priority'      => 'P1',
-            'status'        => 'Resolved',
-            'description'   => '10G trunk link between core switch and payment gateway VLAN 40 dropped unexpectedly.',
-            'root_cause'    => 'Degraded 10G SFP+ optical transceiver on TenGigabitEthernet1/1/1.',
-            'actions_taken' => [
-                'Replaced Faulty Cable / Component',
-                'Reconfigured Network / VLAN',
-                'Ran Diagnostic Health Check',
-            ],
-            'worklog_notes' => 'Measured optical Rx power at -24.8 dBm. Swapped faulty SFP+ module, verified DOM light levels (-2.9 dBm), and confirmed 0% packet loss over 20 minutes.',
-            'sla_breached'  => false,
-            'assigned_at'   => now()->subDays(2)->subMinutes(78),
-            'resolved_at'   => now()->subDays(2)->subMinutes(33),
-        ], now()->subDays(2)->subMinutes(90));
+        // =====================================================================
+        // 4. Realistic Tickets (14 Total — Chronological IDs & Relative Timestamps)
+        //    - 7 Resolved across 90d (2), 30d (2), and 7d (3, incl. 1 SLA Breach)
+        //    - 2 Escalated (Arab Bank P1 Breached + Orange Jordan P2 Healthy)
+        //    - 4 Open Unassigned (1 per company, fresh & unbreached)
+        //    - 1 In Progress (TCK-0013 on tech1; tech2 & tech3 start Available -> 2/3)
+        // =====================================================================
 
-        $this->seedTicket([
-            'company_id'    => $zain->id,
-            'asset_id'      => $znServer->id,
-            'client_id'     => $zainClient->id,
-            'tech_id'       => $tech2->id,
-            'category'      => 'Hardware',
-            'priority'      => 'P2',
-            'status'        => 'Resolved',
-            'description'   => 'Subscriber provisioning database host suffering severe disk write latency spikes.',
-            'root_cause'    => 'RAID PERC H755 controller cache battery failure forcing write-through disk mode.',
-            'actions_taken' => [
-                'On-Site Physical Inspection',
-                'Replaced Faulty Cable / Component',
-                'Updated Firmware / Drivers',
-            ],
-            'worklog_notes' => 'Replaced failed RAID controller battery pack during maintenance window, upgraded PERC firmware to v52.16, and restored write-back array caching.',
-            'sla_breached'  => true, // 225m total > 180m Gold SLA
-            'assigned_at'   => now()->subDays(5)->subMinutes(150),
-            'resolved_at'   => now()->subDays(5)->subMinutes(35),
-        ], now()->subDays(5)->subMinutes(260));
-
-        $this->seedTicket([
-            'company_id'    => $orange->id,
-            'asset_id'      => $orRouter->id,
-            'client_id'     => $orangeClient->id,
-            'tech_id'       => $tech1->id,
-            'category'      => 'Network',
-            'priority'      => 'P2',
-            'status'        => 'Resolved',
-            'description'   => 'Enterprise MPLS customer /24 prefix not propagating to regional peering POP.',
-            'root_cause'    => 'Outbound BGP prefix-list missing newly provisioned customer subnet.',
-            'actions_taken' => [
-                'Reconfigured Network / VLAN',
-                'Ran Diagnostic Health Check',
-            ],
-            'worklog_notes' => 'Updated prefix-list policy statement on MX480 edge router, applied soft BGP route refresh, and validated full prefix reachability.',
-            'sla_breached'  => false,
-            'assigned_at'   => now()->subDays(14)->subMinutes(120),
-            'resolved_at'   => now()->subDays(14)->subMinutes(65),
-        ], now()->subDays(14)->subMinutes(140));
-
+        // --- Bucket 3: 2 Resolved Tickets (42–65 days ago, both SLA-met) ---
+        // TCK-0001
         $this->seedTicket([
             'company_id'    => $nova->id,
             'asset_id'      => $nvPbx->id,
             'client_id'     => $novaClient->id,
-            'tech_id'       => $tech2->id,
+            'tech_id'       => $tech3->id,
             'category'      => 'Network',
             'priority'      => 'P3',
             'status'        => 'Resolved',
-            'description'   => 'Inbound toll-free SIP trunk channels failing registration after carrier maintenance.',
+            'description'   => 'Inbound toll-free SIP trunk channels failing registration after scheduled carrier maintenance.',
             'root_cause'    => 'Stale SIP registration bindings cached on PBX session border gateway.',
             'actions_taken' => [
                 'Restarted Hardware / Service',
@@ -381,13 +240,244 @@ class DatabaseSeeder extends Seeder
             ],
             'worklog_notes' => 'Flushed stale SIP NAT bindings on Avaya IP Office gateway, restarted trunk signaling service, and verified concurrent inbound/outbound test calls.',
             'sla_breached'  => false,
-            'assigned_at'   => now()->subDays(45)->subMinutes(130),
-            'resolved_at'   => now()->subDays(45)->subMinutes(90),
-        ], now()->subDays(45)->subMinutes(160));
+            'assigned_at'   => now()->subDays(62)->subMinutes(125),
+            'resolved_at'   => now()->subDays(62)->subMinutes(70),
+        ], now()->subDays(62)->subMinutes(145));
+
+        // TCK-0002
+        $this->seedTicket([
+            'company_id'    => $orange->id,
+            'asset_id'      => $orUmbrella->id,
+            'client_id'     => $orangeClient->id,
+            'tech_id'       => $tech2->id,
+            'category'      => 'Network',
+            'priority'      => 'P2',
+            'status'        => 'Resolved',
+            'description'   => 'Enterprise branch DNS recursive queries timing out intermittently through regional Umbrella gateway.',
+            'root_cause'    => 'Corrupted local DNS forwarder cache on primary Umbrella virtual appliance.',
+            'actions_taken' => [
+                'Cleared Cache / Reset Application',
+                'Reconfigured Network / VLAN',
+                'Ran Diagnostic Health Check',
+            ],
+            'worklog_notes' => 'Purged DNS resolver cache, verified upstream policy sync with Cisco Umbrella cloud dashboard, and confirmed sub-12ms recursive lookup latency.',
+            'sla_breached'  => false,
+            'assigned_at'   => now()->subDays(46)->subMinutes(115),
+            'resolved_at'   => now()->subDays(46)->subMinutes(50),
+        ], now()->subDays(46)->subMinutes(135));
+
+        // --- Bucket 2: 2 Resolved Tickets (12–22 days ago, both SLA-met) ---
+        // TCK-0003
+        $this->seedTicket([
+            'company_id'    => $arabBank->id,
+            'asset_id'      => $abExadata->id,
+            'client_id'     => $arabBankClient->id,
+            'tech_id'       => $tech3->id,
+            'category'      => 'Hardware',
+            'priority'      => 'P2',
+            'status'        => 'Resolved',
+            'description'   => 'Predictive failure warning raised on redundant hot-swap cooling fan module #4 inside Exadata storage cell.',
+            'root_cause'    => 'Bearing degradation on chassis fan assembly #4 triggering RPM drop alert.',
+            'actions_taken' => [
+                'On-Site Physical Inspection',
+                'Replaced Faulty Cable / Component',
+                'Ran Diagnostic Health Check',
+            ],
+            'worklog_notes' => 'Hot-swapped fan module #4 with zero database downtime, verified ILOM thermal telemetry stabilized at 34C, and cleared chassis warning LED.',
+            'sla_breached'  => false,
+            'assigned_at'   => now()->subDays(20)->subMinutes(88),
+            'resolved_at'   => now()->subDays(20)->subMinutes(30),
+        ], now()->subDays(20)->subMinutes(100));
+
+        // TCK-0004
+        $this->seedTicket([
+            'company_id'    => $zain->id,
+            'asset_id'      => $znServer->id,
+            'client_id'     => $zainClient->id,
+            'tech_id'       => $tech2->id,
+            'category'      => 'Hardware',
+            'priority'      => 'P2',
+            'status'        => 'Resolved',
+            'description'   => 'Subscriber provisioning host dropping SNMP health monitoring traps during high disk I/O bursts.',
+            'root_cause'    => 'Outdated iDRAC9 lifecycle controller firmware causing SNMP agent stalls.',
+            'actions_taken' => [
+                'Updated Firmware / Drivers',
+                'Ran Diagnostic Health Check',
+            ],
+            'worklog_notes' => 'Applied Dell iDRAC9 firmware bundle v7.00.30, validated RAID array write-back caching, and confirmed continuous SNMP telemetry to NOC.',
+            'sla_breached'  => false,
+            'assigned_at'   => now()->subDays(14)->subMinutes(115),
+            'resolved_at'   => now()->subDays(14)->subMinutes(45),
+        ], now()->subDays(14)->subMinutes(130));
+
+        // --- Bucket 1: 3 Resolved Tickets (2–5 days ago; 2 SLA-met, 1 SLA-breached) ---
+        // TCK-0005 (Zain Jordan Core Billing ERP — SLA Breached for Recent Breach Log)
+        $this->seedTicket([
+            'company_id'    => $zain->id,
+            'asset_id'      => $znErp->id,
+            'client_id'     => $zainClient->id,
+            'tech_id'       => $tech2->id,
+            'category'      => 'Software',
+            'priority'      => 'P1',
+            'status'        => 'Resolved',
+            'description'   => 'Core Billing ERP batch rating service returning HTTP 503 timeouts during monthly subscriber invoice cycle.',
+            'root_cause'    => 'Database connection pool exhaustion caused by unindexed billing reconciliation query.',
+            'actions_taken' => [
+                'Restarted Hardware / Service',
+                'Cleared Cache / Reset Application',
+                'Ran Diagnostic Health Check',
+            ],
+            'worklog_notes' => 'Captured thread dump, recycled stalled ERP billing workers, enforced 30s pool timeout cap, and verified complete invoice queue drain.',
+            'sla_breached'  => true, // 235m elapsed > 180m Gold SLA (+55m overdue)
+            'assigned_at'   => now()->subDays(5)->subMinutes(195),
+            'resolved_at'   => now()->subDays(5)->subMinutes(40),
+        ], now()->subDays(5)->subMinutes(275));
+
+        // TCK-0006
+        $this->seedTicket([
+            'company_id'    => $nova->id,
+            'asset_id'      => $nvCrm->id,
+            'client_id'     => $novaClient->id,
+            'tech_id'       => $tech3->id,
+            'category'      => 'Software',
+            'priority'      => 'P3',
+            'status'        => 'Resolved',
+            'description'   => 'Supervisor live call-queue widget failing to push real-time agent wrap-up status updates.',
+            'root_cause'    => 'Expired internal TLS certificate on CRM WebSocket notification broker.',
+            'actions_taken' => [
+                'Updated Firmware / Drivers',
+                'Restarted Hardware / Service',
+                'Ran Diagnostic Health Check',
+            ],
+            'worklog_notes' => 'Renewed internal PKI certificate on CRM broker service, restarted WebSocket daemon, and validated real-time supervisor queue telemetry.',
+            'sla_breached'  => false,
+            'assigned_at'   => now()->subDays(3)->subMinutes(100),
+            'resolved_at'   => now()->subDays(3)->subMinutes(55),
+        ], now()->subDays(3)->subMinutes(115));
+
+        // TCK-0007 (Arab Bank Resolved by Zaid Al-Masri)
+        $this->seedTicket([
+            'company_id'    => $arabBank->id,
+            'asset_id'      => $abSwitch->id,
+            'client_id'     => $arabBankClient->id,
+            'tech_id'       => $tech1->id,
+            'category'      => 'Network',
+            'priority'      => 'P1',
+            'status'        => 'Resolved',
+            'description'   => '10G fiber trunk link between core distribution switch and payment gateway VLAN 40 dropped unexpectedly.',
+            'root_cause'    => 'Degraded 10G SFP+ optical transceiver on TenGigabitEthernet1/1/1.',
+            'actions_taken' => [
+                'Replaced Faulty Cable / Component',
+                'Reconfigured Network / VLAN',
+                'Ran Diagnostic Health Check',
+            ],
+            'worklog_notes' => 'Measured optical Rx power at -24.8 dBm. Swapped faulty SFP+ transceiver, verified DOM light levels (-2.9 dBm), and confirmed 0% packet loss over 20 minutes.',
+            'sla_breached'  => false,
+            'assigned_at'   => now()->subDays(2)->subMinutes(82),
+            'resolved_at'   => now()->subDays(2)->subMinutes(34),
+        ], now()->subDays(2)->subMinutes(95));
+
+        // --- 2 Escalated Tickets (Highlighted at Top of Admin Live Queue) ---
+        // TCK-0008 (Arab Bank — P1 SLA Breached)
+        $this->seedTicket([
+            'company_id'    => $arabBank->id,
+            'asset_id'      => $abFirewall->id,
+            'client_id'     => $arabBankClient->id,
+            'tech_id'       => $tech1->id,
+            'category'      => 'Network',
+            'priority'      => 'P1',
+            'status'        => 'Escalated',
+            'description'   => 'Active/passive HA perimeter firewall cluster entered split-brain condition following security profile push.',
+            'worklog_notes' => '[ESCALATED BY Zaid Al-Masri]: HA1/HA2 heartbeat link verified physically intact; control-plane failover daemon unresponsive. Requires Tier 2 vendor intervention.',
+            'sla_breached'  => true, // 175m elapsed > 120m Gold SLA (+55m overdue)
+            'assigned_at'   => now()->subMinutes(155),
+        ], now()->subMinutes(175));
+
+        // TCK-0009 (Orange Jordan — P2 Unbreached)
+        $this->seedTicket([
+            'company_id'    => $orange->id,
+            'asset_id'      => $orProliant->id,
+            'client_id'     => $orangeClient->id,
+            'tech_id'       => $tech2->id,
+            'category'      => 'Hardware',
+            'priority'      => 'P2',
+            'status'        => 'Escalated',
+            'description'   => 'Virtualization host reporting degraded RAID storage controller warning on drive bay 3.',
+            'worklog_notes' => '[ESCALATED BY Mohammad Khoury]: RAID controller firmware mismatch detected on bay 3; awaiting Tier 2 approval before flashing.',
+            'sla_breached'  => false, // 110m elapsed <= 240m Silver SLA
+            'assigned_at'   => now()->subMinutes(95),
+        ], now()->subMinutes(110));
+
+        // --- 4 Fresh Open Unassigned Tickets (1 per Company) & 1 In Progress ---
+        // TCK-0010 (Arab Bank — Open P3, 90m ago)
+        $this->seedTicket([
+            'company_id'   => $arabBank->id,
+            'asset_id'     => $abExadata->id,
+            'client_id'    => $arabBankClient->id,
+            'tech_id'      => null,
+            'category'     => 'Hardware',
+            'priority'     => 'P3',
+            'status'       => 'Open',
+            'description'  => 'Quarterly Exadata storage cell flash-cache telemetry flagged slot 6 approaching preventive replacement threshold.',
+            'sla_breached' => false,
+        ], now()->subMinutes(90));
+
+        // TCK-0011 (Nova — Open P2, 75m ago)
+        $this->seedTicket([
+            'company_id'   => $nova->id,
+            'asset_id'     => $nvUps->id,
+            'client_id'    => $novaClient->id,
+            'tech_id'      => null,
+            'category'     => 'Hardware',
+            'priority'     => 'P2',
+            'status'       => 'Open',
+            'description'  => 'Rack Smart-UPS switched briefly to battery bypass during utility sag; self-test now reporting reduced battery cartridge runtime.',
+            'sla_breached' => false,
+        ], now()->subMinutes(75));
+
+        // TCK-0012 (Orange Jordan — Open P2, 55m ago)
+        $this->seedTicket([
+            'company_id'   => $orange->id,
+            'asset_id'     => $orRouter->id,
+            'client_id'    => $orangeClient->id,
+            'tech_id'      => null,
+            'category'     => 'Network',
+            'priority'     => 'P2',
+            'status'       => 'Open',
+            'description'  => 'OSPF neighbor adjacency flapping intermittently on regional distribution interface xe-0/1/2 causing minor MPLS rerouting jitter.',
+            'sla_breached' => false,
+        ], now()->subMinutes(55));
+
+        // TCK-0013 (Arab Bank — 1 In Progress on tech1 Zaid Al-Masri -> Focus Mode Demo)
+        $this->seedTicket([
+            'company_id'   => $arabBank->id,
+            'asset_id'     => $abSwitch->id,
+            'client_id'    => $arabBankClient->id,
+            'tech_id'      => $tech1->id,
+            'category'     => 'Network',
+            'priority'     => 'P1',
+            'status'       => 'In Progress',
+            'description'  => 'Primary core switch uplink trunk experiencing intermittent CRC errors and packet loss on ATM settlement VLAN 40. Live optical power verification and port diagnostics underway.',
+            'sla_breached' => false,
+            'assigned_at'  => now()->subMinutes(35),
+        ], now()->subMinutes(45));
+
+        // TCK-0014 (Zain Jordan — Open P1, 25m ago)
+        $this->seedTicket([
+            'company_id'   => $zain->id,
+            'asset_id'     => $znFirewall->id,
+            'client_id'    => $zainClient->id,
+            'tech_id'      => null,
+            'category'     => 'Network',
+            'priority'     => 'P1',
+            'status'       => 'Open',
+            'description'  => 'Site-to-site IPsec VPN tunnel between Amman HQ and disaster recovery datacenter dropping Phase-2 SA negotiations under peak traffic.',
+            'sla_breached' => false,
+        ], now()->subMinutes(25));
     }
 
     /**
-     * Persist a ticket with explicit historical created_at & updated_at timestamps.
+     * Persist a ticket with explicit relative historical created_at & updated_at timestamps.
      *
      * @param  array<string, mixed>  $attributes
      */
