@@ -26,8 +26,14 @@ class ClientController extends Controller
         $resolvedTicketsCount = $user->clientTickets()->where('status', 'Resolved')->count();
         $assetsCount = $user->company->assets()->count();
 
-        // جلب التذاكر والأجهزة للشركة
-        $tickets = $user->clientTickets()->with('asset')->latest()->get();
+        // جلب التذاكر والأجهزة للشركة (مع تحميل الفني المسؤول بدون N+1 وحقول آمنة فقط)
+        $tickets = $user->clientTickets()
+            ->with([
+                'asset:id,name,serial_number',
+                'technician:id,name,email,avatar',
+            ])
+            ->latest()
+            ->get();
         $assets = $user->company->assets;
 
         return view('client.dashboard', compact(

@@ -80,9 +80,17 @@ class Sprint3AdminPortalTest extends TestCase
         $this->actingAs($admin)->get(route('admin.sla.reports', ['days' => 30]))->assertOk();
         $this->actingAs($admin)->get(route('admin.sla.reports', ['days' => 90]))->assertOk();
 
-        // Sprint 1 & 2 portals render cleanly with notification bell & real asset categories
+        // Sprint 1 & 2 portals render cleanly with notification bell, assigned tech visibility & real asset categories
         $this->actingAs($tech)->get(route('tech.workspace'))->assertOk()->assertSee('Notifications');
-        $this->actingAs($client)->get(route('client.dashboard'))->assertOk()->assertSee('Notifications');
+        $this->actingAs($client)->get(route('client.dashboard'))
+            ->assertOk()
+            ->assertSee('Notifications')
+            ->assertSee('Assigned Tech')
+            ->assertSee('Zaid Al-Masri')
+            ->assertSee('mailto:tech1@nexusdesk.com', false)
+            ->assertSee('Awaiting Dispatch')
+            ->assertSee('Escalated (Tier 2 Review)')
+            ->assertSee('Resolved by Zaid Al-Masri');
         $this->actingAs($client)->get(route('client.assets'))
             ->assertOk()
             ->assertSee('Cisco Catalyst 9300 Core Switch')
