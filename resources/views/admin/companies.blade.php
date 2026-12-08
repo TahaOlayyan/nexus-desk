@@ -6,14 +6,14 @@
 <div class="space-y-6">
 
     @if(session('success'))
-        <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-sm flex items-center gap-2.5 shadow-lg">
+        <div class="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-sm flex items-center gap-2.5 shadow-lg backdrop-blur-md">
             <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
             <span>{{ session('success') }}</span>
         </div>
     @endif
 
     @if($errors->any())
-        <div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-400 text-sm space-y-1 shadow-lg">
+        <div class="p-4 rounded-2xl bg-rose-500/15 border border-rose-400/30 text-rose-300 text-sm space-y-1 shadow-lg backdrop-blur-md">
             @foreach($errors->all() as $error)
                 <div class="flex items-center gap-2">
                     <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
@@ -26,14 +26,14 @@
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold tracking-tight text-white">Tenant Companies &amp; SLA Contracts</h1>
-            <p class="text-sm text-slate-400 mt-1">Manage B2B client organizations, contract tiers, and response time commitments</p>
+            <h1 class="text-2xl font-bold tracking-tight text-[#F8FAFC]">Tenant Companies &amp; SLA Contracts</h1>
+            <p class="text-sm text-[#94A3B8] mt-1">Manage B2B client organizations, contract tiers, and response time commitments</p>
         </div>
 
         <button
             type="button"
             onclick="openAddCompanyModal()"
-            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold shadow-lg shadow-blue-600/25 transition cursor-pointer"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white text-sm font-semibold shadow-lg shadow-teal-950/50 border border-teal-400/25 transition cursor-pointer"
         >
             <i data-lucide="plus-circle" class="w-4 h-4"></i>
             <span>Add Company</span>
@@ -42,47 +42,47 @@
 
     <!-- Tier Summary Strip -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-[#0d1322] border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+        <div class="bg-[#0B1B22]/85 backdrop-blur-md border border-slate-300/10 ring-1 ring-inset ring-white/[0.04] rounded-2xl p-4 shadow-[0_8px_30px_rgba(0,0,0,0.28)] flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">Gold Tier</span>
-                <div class="text-2xl font-bold text-white mt-1">{{ $companies->where('contract_tier', 'Gold')->count() }}</div>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300">Gold Tier</span>
+                <div class="text-2xl font-bold font-mono tabular-nums text-[#F8FAFC] mt-1">{{ $companies->where('contract_tier', 'Gold')->count() }}</div>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-400">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300">
                 <i data-lucide="crown" class="w-5 h-5"></i>
             </div>
         </div>
 
-        <div class="bg-[#0d1322] border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+        <div class="bg-[#0B1B22]/85 backdrop-blur-md border border-slate-300/10 ring-1 ring-inset ring-white/[0.04] rounded-2xl p-4 shadow-[0_8px_30px_rgba(0,0,0,0.28)] flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Silver Tier</span>
-                <div class="text-2xl font-bold text-white mt-1">{{ $companies->where('contract_tier', 'Silver')->count() }}</div>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-200">Silver Tier</span>
+                <div class="text-2xl font-bold font-mono tabular-nums text-[#F8FAFC] mt-1">{{ $companies->where('contract_tier', 'Silver')->count() }}</div>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-slate-400/10 border border-slate-400/25 flex items-center justify-center text-slate-300">
+            <div class="w-10 h-10 rounded-xl bg-slate-200/10 border border-slate-300/25 flex items-center justify-center text-slate-200">
                 <i data-lucide="shield" class="w-5 h-5"></i>
             </div>
         </div>
 
-        <div class="bg-[#0d1322] border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+        <div class="bg-[#0B1B22]/85 backdrop-blur-md border border-slate-300/10 ring-1 ring-inset ring-white/[0.04] rounded-2xl p-4 shadow-[0_8px_30px_rgba(0,0,0,0.28)] flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold uppercase tracking-wider text-orange-400">Bronze Tier</span>
-                <div class="text-2xl font-bold text-white mt-1">{{ $companies->where('contract_tier', 'Bronze')->count() }}</div>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-orange-300">Bronze Tier</span>
+                <div class="text-2xl font-bold font-mono tabular-nums text-[#F8FAFC] mt-1">{{ $companies->where('contract_tier', 'Bronze')->count() }}</div>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/25 flex items-center justify-center text-orange-400">
+            <div class="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-400/30 flex items-center justify-center text-orange-300">
                 <i data-lucide="layers" class="w-5 h-5"></i>
             </div>
         </div>
     </div>
 
     <!-- Companies Table -->
-    <section class="bg-[#0d1322] border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
-        <div class="px-6 py-4 border-b border-slate-800 bg-[#0b101d]/70 flex items-center justify-between">
-            <h2 class="text-sm font-bold text-white">Registered Organizations ({{ $companies->count() }})</h2>
-            <span class="text-xs text-slate-400">Multi-tenant SLA registry</span>
+    <section class="bg-[#0B1B22]/85 backdrop-blur-md border border-slate-300/10 ring-1 ring-inset ring-white/[0.04] rounded-2xl overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,0.28)]">
+        <div class="px-6 py-4 border-b border-slate-200/10 bg-[#08151B]/80 flex items-center justify-between">
+            <h2 class="text-sm font-bold text-[#F8FAFC]">Registered Organizations (<span class="font-mono tabular-nums">{{ $companies->count() }}</span>)</h2>
+            <span class="text-xs text-[#94A3B8]">Multi-tenant SLA registry</span>
         </div>
 
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-                <thead class="bg-[#0b101d] text-slate-400 text-xs uppercase tracking-wider border-b border-slate-800">
+                <thead class="bg-[#08151B] text-slate-400 text-[11px] font-semibold uppercase tracking-wider border-b border-slate-200/10">
                     <tr>
                         <th class="px-6 py-3.5">Company Name</th>
                         <th class="px-6 py-3.5">Contract Tier</th>
@@ -91,24 +91,24 @@
                         <th class="px-6 py-3.5 text-right">Actions</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                <tbody class="divide-y divide-slate-200/[0.07] text-[#E2E8F0]">
                     @forelse($companies as $company)
                         @php
                             $tierBadge = match ($company->contract_tier) {
-                                'Gold'   => 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-                                'Silver' => 'bg-slate-400/15 text-slate-200 border-slate-400/30',
-                                default  => 'bg-orange-500/15 text-orange-400 border-orange-500/30',
+                                'Gold'   => 'bg-amber-500/15 text-amber-300 border-amber-400/30',
+                                'Silver' => 'bg-slate-300/15 text-slate-200 border-slate-300/30',
+                                default  => 'bg-orange-500/15 text-orange-300 border-orange-400/30',
                             };
                         @endphp
-                        <tr class="hover:bg-slate-800/30 transition">
+                        <tr class="hover:bg-teal-400/[0.04] transition">
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="flex items-center gap-3">
-                                    <div class="w-9 h-9 rounded-xl bg-blue-600/15 border border-blue-500/25 flex items-center justify-center text-xs font-bold text-blue-400 uppercase shrink-0">
+                                    <div class="w-9 h-9 rounded-xl bg-teal-500/15 border border-teal-400/30 flex items-center justify-center text-xs font-bold text-teal-200 uppercase shrink-0">
                                         {{ substr($company->name, 0, 2) }}
                                     </div>
                                     <div>
-                                        <div class="font-semibold text-white">{{ $company->name }}</div>
-                                        <div class="text-[11px] text-slate-500">{{ $company->users_count }} users &bull; {{ $company->tickets_count }} tickets</div>
+                                        <div class="font-semibold text-[#F8FAFC]">{{ $company->name }}</div>
+                                        <div class="text-[11px] text-[#94A3B8]"><span class="font-mono tabular-nums">{{ $company->users_count }}</span> users &bull; <span class="font-mono tabular-nums">{{ $company->tickets_count }}</span> tickets</div>
                                     </div>
                                 </div>
                             </td>
@@ -121,15 +121,15 @@
                             </td>
 
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <span class="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-200">
-                                    <i data-lucide="clock" class="w-3.5 h-3.5 text-indigo-400"></i>
+                                <span class="inline-flex items-center gap-1.5 font-mono tabular-nums text-xs font-semibold text-[#E2E8F0]">
+                                    <i data-lucide="clock" class="w-3.5 h-3.5 text-teal-300"></i>
                                     {{ $company->sla_response_minutes }} mins
                                 </span>
                             </td>
 
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#070b14] border border-slate-800 text-xs font-semibold text-slate-200">
-                                    <i data-lucide="server" class="w-3.5 h-3.5 text-blue-400"></i>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#061015] border border-slate-300/15 font-mono tabular-nums text-xs font-semibold text-[#E2E8F0]">
+                                    <i data-lucide="server" class="w-3.5 h-3.5 text-teal-300"></i>
                                     {{ $company->assets_count }}
                                 </span>
                             </td>
@@ -142,7 +142,7 @@
                                     data-name="{{ $company->name }}"
                                     data-tier="{{ $company->contract_tier }}"
                                     data-sla="{{ $company->sla_response_minutes }}"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/70 hover:bg-blue-600/20 text-slate-200 hover:text-blue-300 border border-slate-700 hover:border-blue-500/30 transition cursor-pointer"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.11] text-slate-200 hover:text-teal-200 border border-slate-300/15 hover:border-teal-400/30 transition cursor-pointer"
                                 >
                                     <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                     <span>Edit</span>
@@ -151,7 +151,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-6 py-12 text-center text-slate-500">
+                            <td colspan="5" class="px-6 py-12 text-center text-[#94A3B8]">
                                 No tenant companies registered yet.
                             </td>
                         </tr>
@@ -166,12 +166,12 @@
 <div
     id="addCompanyModal"
     onclick="if (event.target === this) closeAddCompanyModal()"
-    class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4"
+    class="hidden fixed inset-0 z-50 bg-[#03090C]/80 backdrop-blur-sm items-center justify-center p-4"
 >
-    <div class="w-full max-w-md bg-[#0d1322] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-800 bg-[#0b101d] flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">Add New Tenant Company</h3>
-            <button type="button" onclick="closeAddCompanyModal()" class="text-slate-400 hover:text-white transition cursor-pointer">
+    <div class="w-full max-w-md bg-[#0A1920]/95 backdrop-blur-2xl border border-slate-200/15 ring-1 ring-inset ring-white/[0.06] rounded-2xl shadow-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200/10 bg-[#08151B]/90 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-[#F8FAFC]">Add New Tenant Company</h3>
+            <button type="button" onclick="closeAddCompanyModal()" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition cursor-pointer">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         </div>
@@ -180,24 +180,24 @@
             @csrf
 
             <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Company Name</label>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">Company Name</label>
                 <input
                     type="text"
                     name="name"
                     required
                     placeholder="e.g., Jordan Ahli Bank"
-                    class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-blue-500"
+                    class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] placeholder:text-slate-500 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                 >
             </div>
 
             <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Contract Tier</label>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">Contract Tier</label>
                 <select
                     id="addCompanyTier"
                     name="contract_tier"
                     required
                     onchange="suggestTierSla(this.value, 'addCompanySla')"
-                    class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                    class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                 >
                     <option value="Gold">Gold (Enterprise 24/7)</option>
                     <option value="Silver" selected>Silver (Business Priority)</option>
@@ -206,7 +206,7 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">SLA Response Time (Minutes)</label>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">SLA Response Time (Minutes)</label>
                 <input
                     id="addCompanySla"
                     type="number"
@@ -215,15 +215,15 @@
                     max="10080"
                     value="120"
                     required
-                    class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                    class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm font-mono tabular-nums text-[#F1F5F9] focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                 >
             </div>
 
-            <div class="flex justify-end gap-3 pt-3 border-t border-slate-800">
-                <button type="button" onclick="closeAddCompanyModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white border border-slate-800 cursor-pointer">
+            <div class="flex justify-end gap-3 pt-3 border-t border-slate-200/10">
+                <button type="button" onclick="closeAddCompanyModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.11] text-slate-200 border border-slate-300/15 transition cursor-pointer">
                     Cancel
                 </button>
-                <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/20 cursor-pointer">
+                <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white shadow-lg shadow-teal-950/50 border border-teal-400/25 transition cursor-pointer">
                     Create Company
                 </button>
             </div>
@@ -235,12 +235,12 @@
 <div
     id="editCompanyModal"
     onclick="if (event.target === this) closeEditCompanyModal()"
-    class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4"
+    class="hidden fixed inset-0 z-50 bg-[#03090C]/80 backdrop-blur-sm items-center justify-center p-4"
 >
-    <div class="w-full max-w-md bg-[#0d1322] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-800 bg-[#0b101d] flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">Edit Company Contract</h3>
-            <button type="button" onclick="closeEditCompanyModal()" class="text-slate-400 hover:text-white transition cursor-pointer">
+    <div class="w-full max-w-md bg-[#0A1920]/95 backdrop-blur-2xl border border-slate-200/15 ring-1 ring-inset ring-white/[0.06] rounded-2xl shadow-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200/10 bg-[#08151B]/90 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-[#F8FAFC]">Edit Company Contract</h3>
+            <button type="button" onclick="closeEditCompanyModal()" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition cursor-pointer">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         </div>
@@ -250,23 +250,23 @@
             @method('PUT')
 
             <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Company Name</label>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">Company Name</label>
                 <input
                     id="editCompanyName"
                     type="text"
                     name="name"
                     required
-                    class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                    class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                 >
             </div>
 
             <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Contract Tier</label>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">Contract Tier</label>
                 <select
                     id="editCompanyTier"
                     name="contract_tier"
                     required
-                    class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                    class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                 >
                     <option value="Gold">Gold</option>
                     <option value="Silver">Silver</option>
@@ -275,7 +275,7 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">SLA Response Time (Minutes)</label>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">SLA Response Time (Minutes)</label>
                 <input
                     id="editCompanySla"
                     type="number"
@@ -283,15 +283,15 @@
                     min="5"
                     max="10080"
                     required
-                    class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                    class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm font-mono tabular-nums text-[#F1F5F9] focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                 >
             </div>
 
-            <div class="flex justify-end gap-3 pt-3 border-t border-slate-800">
-                <button type="button" onclick="closeEditCompanyModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white border border-slate-800 cursor-pointer">
+            <div class="flex justify-end gap-3 pt-3 border-t border-slate-200/10">
+                <button type="button" onclick="closeEditCompanyModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.11] text-slate-200 border border-slate-300/15 transition cursor-pointer">
                     Cancel
                 </button>
-                <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/20 cursor-pointer">
+                <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white shadow-lg shadow-teal-950/50 border border-teal-400/25 transition cursor-pointer">
                     Save Changes
                 </button>
             </div>

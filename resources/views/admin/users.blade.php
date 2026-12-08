@@ -6,14 +6,14 @@
 <div class="space-y-6">
 
     @if(session('success'))
-        <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-sm flex items-center gap-2.5 shadow-lg">
+        <div class="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-sm flex items-center gap-2.5 shadow-lg backdrop-blur-md">
             <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
             <span>{{ session('success') }}</span>
         </div>
     @endif
 
     @if($errors->any())
-        <div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-400 text-sm space-y-1 shadow-lg">
+        <div class="p-4 rounded-2xl bg-rose-500/15 border border-rose-400/30 text-rose-300 text-sm space-y-1 shadow-lg backdrop-blur-md">
             @foreach($errors->all() as $error)
                 <div class="flex items-center gap-2">
                     <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
@@ -26,14 +26,14 @@
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold tracking-tight text-white">Users &amp; Field Technicians</h1>
-            <p class="text-sm text-slate-400 mt-1">Role-based access control, technician workload monitoring, and tenant user provisioning</p>
+            <h1 class="text-2xl font-bold tracking-tight text-[#F8FAFC]">Users &amp; Field Technicians</h1>
+            <p class="text-sm text-[#94A3B8] mt-1">Role-based access control, technician workload monitoring, and tenant user provisioning</p>
         </div>
 
         <button
             type="button"
             onclick="openCreateUserModal()"
-            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold shadow-lg shadow-blue-600/25 transition cursor-pointer"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white text-sm font-semibold shadow-lg shadow-teal-950/50 border border-teal-400/25 transition cursor-pointer"
         >
             <i data-lucide="user-plus" class="w-4 h-4"></i>
             <span>Create User Account</span>
@@ -42,47 +42,47 @@
 
     <!-- Role Breakdown Strip -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-[#0d1322] border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+        <div class="bg-[#0B1B22]/85 backdrop-blur-md border border-slate-300/10 ring-1 ring-inset ring-white/[0.04] rounded-2xl p-4 shadow-[0_8px_30px_rgba(0,0,0,0.28)] flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold uppercase tracking-wider text-rose-400">Administrators</span>
-                <div class="text-2xl font-bold text-white mt-1">{{ $users->where('role', 'admin')->count() }}</div>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-200">Administrators</span>
+                <div class="text-2xl font-bold font-mono tabular-nums text-[#F8FAFC] mt-1">{{ $users->where('role', 'admin')->count() }}</div>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-center text-rose-400">
-                <i data-lucide="shield-alert" class="w-5 h-5"></i>
+            <div class="w-10 h-10 rounded-xl bg-slate-200/10 border border-slate-300/25 flex items-center justify-center text-slate-200">
+                <i data-lucide="shield-check" class="w-5 h-5"></i>
             </div>
         </div>
 
-        <div class="bg-[#0d1322] border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+        <div class="bg-[#0B1B22]/85 backdrop-blur-md border border-slate-300/10 ring-1 ring-inset ring-white/[0.04] rounded-2xl p-4 shadow-[0_8px_30px_rgba(0,0,0,0.28)] flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold uppercase tracking-wider text-indigo-400">Field Technicians</span>
-                <div class="text-2xl font-bold text-white mt-1">{{ $users->where('role', 'tech')->count() }}</div>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-teal-300">Field Technicians</span>
+                <div class="text-2xl font-bold font-mono tabular-nums text-[#F8FAFC] mt-1">{{ $users->where('role', 'tech')->count() }}</div>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex items-center justify-center text-indigo-400">
+            <div class="w-10 h-10 rounded-xl bg-teal-500/15 border border-teal-400/30 flex items-center justify-center text-teal-200">
                 <i data-lucide="wrench" class="w-5 h-5"></i>
             </div>
         </div>
 
-        <div class="bg-[#0d1322] border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+        <div class="bg-[#0B1B22]/85 backdrop-blur-md border border-slate-300/10 ring-1 ring-inset ring-white/[0.04] rounded-2xl p-4 shadow-[0_8px_30px_rgba(0,0,0,0.28)] flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold uppercase tracking-wider text-blue-400">Tenant Clients</span>
-                <div class="text-2xl font-bold text-white mt-1">{{ $users->where('role', 'client')->count() }}</div>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-300">Tenant Clients</span>
+                <div class="text-2xl font-bold font-mono tabular-nums text-[#F8FAFC] mt-1">{{ $users->where('role', 'client')->count() }}</div>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400">
+            <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-300">
                 <i data-lucide="building" class="w-5 h-5"></i>
             </div>
         </div>
     </div>
 
     <!-- Directory Table -->
-    <section class="bg-[#0d1322] border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
-        <div class="px-6 py-4 border-b border-slate-800 bg-[#0b101d]/70 flex items-center justify-between">
-            <h2 class="text-sm font-bold text-white">Identity &amp; Access Directory ({{ $users->count() }})</h2>
-            <span class="text-xs text-slate-400">Live RBAC &amp; technician capacity</span>
+    <section class="bg-[#0B1B22]/85 backdrop-blur-md border border-slate-300/10 ring-1 ring-inset ring-white/[0.04] rounded-2xl overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,0.28)]">
+        <div class="px-6 py-4 border-b border-slate-200/10 bg-[#08151B]/80 flex items-center justify-between">
+            <h2 class="text-sm font-bold text-[#F8FAFC]">Identity &amp; Access Directory (<span class="font-mono tabular-nums">{{ $users->count() }}</span>)</h2>
+            <span class="text-xs text-[#94A3B8]">Live RBAC &amp; technician capacity</span>
         </div>
 
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-                <thead class="bg-[#0b101d] text-slate-400 text-xs uppercase tracking-wider border-b border-slate-800">
+                <thead class="bg-[#08151B] text-slate-400 text-[11px] font-semibold uppercase tracking-wider border-b border-slate-200/10">
                     <tr>
                         <th class="px-6 py-3.5">Full Name</th>
                         <th class="px-6 py-3.5">Email</th>
@@ -92,23 +92,23 @@
                         <th class="px-6 py-3.5 text-right">Actions</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                <tbody class="divide-y divide-slate-200/[0.07] text-[#E2E8F0]">
                     @forelse($users as $account)
                         @php
                             $isSelf = $account->id === Auth::id();
 
                             $roleStyle = match ($account->role) {
-                                'admin' => ['label' => 'Admin',  'badge' => 'bg-rose-500/15 text-rose-400 border-rose-500/30',     'avatar' => 'bg-rose-600/20 text-rose-300 border-rose-500/30'],
-                                'tech'  => ['label' => 'Tech',   'badge' => 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30', 'avatar' => 'bg-indigo-600/20 text-indigo-300 border-indigo-500/30'],
-                                default => ['label' => 'Client', 'badge' => 'bg-blue-500/15 text-blue-400 border-blue-500/30',     'avatar' => 'bg-blue-600/20 text-blue-300 border-blue-500/30'],
+                                'admin' => ['label' => 'Admin',  'badge' => 'bg-slate-200/10 text-slate-100 border-slate-300/25', 'avatar' => 'bg-slate-200/15 text-slate-100 border-slate-300/25'],
+                                'tech'  => ['label' => 'Tech',   'badge' => 'bg-teal-500/15 text-teal-200 border-teal-400/30',    'avatar' => 'bg-teal-500/20 text-teal-200 border-teal-400/30'],
+                                default => ['label' => 'Client', 'badge' => 'bg-sky-500/15 text-sky-300 border-sky-400/30',       'avatar' => 'bg-sky-500/20 text-sky-200 border-sky-400/30'],
                             };
                         @endphp
-                        <tr class="hover:bg-slate-800/30 transition">
+                        <tr class="hover:bg-teal-400/[0.04] transition">
                             <!-- Full Name -->
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="flex items-center gap-3">
                                     @if($account->avatar)
-                                        <img src="{{ asset('storage/' . $account->avatar) }}" alt="{{ $account->name }}" class="w-9 h-9 rounded-xl object-cover border border-slate-700 shrink-0">
+                                        <img src="{{ asset('storage/' . $account->avatar) }}" alt="{{ $account->name }}" class="w-9 h-9 rounded-xl object-cover border border-slate-300/20 shrink-0">
                                     @else
                                         <div class="w-9 h-9 rounded-xl border flex items-center justify-center text-xs font-bold uppercase shrink-0 {{ $roleStyle['avatar'] }}">
                                             {{ substr($account->name, 0, 2) }}
@@ -116,10 +116,10 @@
                                     @endif
 
                                     <div>
-                                        <div class="font-semibold text-white flex items-center gap-2">
+                                        <div class="font-semibold text-[#F8FAFC] flex items-center gap-2">
                                             <span>{{ $account->name }}</span>
                                             @if($isSelf)
-                                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-500/15 text-teal-200 border border-teal-400/30">
                                                     You
                                                 </span>
                                             @endif
@@ -129,7 +129,7 @@
                             </td>
 
                             <!-- Email -->
-                            <td class="px-6 py-4 whitespace-nowrap text-slate-400 font-mono text-xs">
+                            <td class="px-6 py-4 whitespace-nowrap text-[#94A3B8] font-mono text-xs">
                                 {{ $account->email }}
                             </td>
 
@@ -143,9 +143,9 @@
                             <!-- Company -->
                             <td class="px-6 py-4 whitespace-nowrap">
                                 @if($account->company)
-                                    <span class="font-medium text-slate-200">{{ $account->company->name }}</span>
+                                    <span class="font-medium text-[#E2E8F0]">{{ $account->company->name }}</span>
                                 @else
-                                    <span class="text-xs font-medium text-slate-500">Nexus Internal</span>
+                                    <span class="text-xs font-medium text-[#94A3B8]">Nexus Internal</span>
                                 @endif
                             </td>
 
@@ -156,18 +156,18 @@
                                         @php
                                             $busyTicketCode = 'TCK-' . str_pad((string) $account->activeTicket->id, 4, '0', STR_PAD_LEFT);
                                         @endphp
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-mono tabular-nums text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30">
                                             <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
                                             Busy — {{ $busyTicketCode }}
                                         </span>
                                     @else
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
                                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                                             Available
                                         </span>
                                     @endif
                                 @else
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-700">
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-white/[0.06] text-slate-200 border border-slate-300/15">
                                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                                         Active
                                     </span>
@@ -186,7 +186,7 @@
                                         data-role="{{ $account->role }}"
                                         data-company-id="{{ $account->company_id ?? '' }}"
                                         data-is-self="{{ $isSelf ? '1' : '0' }}"
-                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/70 hover:bg-blue-600/20 text-slate-200 hover:text-blue-300 border border-slate-700 hover:border-blue-500/30 transition cursor-pointer"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.11] text-slate-200 hover:text-teal-200 border border-slate-300/15 hover:border-teal-400/30 transition cursor-pointer"
                                     >
                                         <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                                         <span>Edit</span>
@@ -195,7 +195,7 @@
                                     @if($isSelf)
                                         <span
                                             title="You cannot delete your own administrator account"
-                                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900/60 text-slate-600 border border-slate-800 cursor-not-allowed select-none"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white/[0.03] text-slate-500 border border-slate-300/10 cursor-not-allowed select-none"
                                         >
                                             <i data-lucide="lock" class="w-3.5 h-3.5"></i>
                                             <span>Protected</span>
@@ -211,7 +211,7 @@
                                             @method('DELETE')
                                             <button
                                                 type="submit"
-                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/10 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/25 transition cursor-pointer"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-400/30 transition cursor-pointer"
                                             >
                                                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                                 <span>Delete</span>
@@ -223,7 +223,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-6 py-12 text-center text-slate-500">
+                            <td colspan="6" class="px-6 py-12 text-center text-[#94A3B8]">
                                 No users found.
                             </td>
                         </tr>
@@ -238,12 +238,12 @@
 <div
     id="createUserModal"
     onclick="if (event.target === this) closeCreateUserModal()"
-    class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4"
+    class="hidden fixed inset-0 z-50 bg-[#03090C]/80 backdrop-blur-sm items-center justify-center p-4"
 >
-    <div class="w-full max-w-lg bg-[#0d1322] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-800 bg-[#0b101d] flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">Create User Account</h3>
-            <button type="button" onclick="closeCreateUserModal()" class="text-slate-400 hover:text-white transition cursor-pointer">
+    <div class="w-full max-w-lg bg-[#0A1920]/95 backdrop-blur-2xl border border-slate-200/15 ring-1 ring-inset ring-white/[0.06] rounded-2xl shadow-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200/10 bg-[#08151B]/90 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-[#F8FAFC]">Create User Account</h3>
+            <button type="button" onclick="closeCreateUserModal()" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition cursor-pointer">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         </div>
@@ -253,37 +253,37 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Full Name</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">Full Name</label>
                     <input
                         type="text"
                         name="name"
                         required
                         placeholder="e.g., Rami Al-Khatib"
-                        class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-blue-500"
+                        class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] placeholder:text-slate-500 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                     >
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Email Address</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">Email Address</label>
                     <input
                         type="email"
                         name="email"
                         required
                         placeholder="user@organization.com"
-                        class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-blue-500"
+                        class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] placeholder:text-slate-500 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                     >
                 </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">System Role</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">System Role</label>
                     <select
                         id="createUserRole"
                         name="role"
                         required
                         onchange="toggleCompanyField('createUserRole', 'createCompanyGroup', 'createUserCompany')"
-                        class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                        class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                     >
                         <option value="tech" selected>Field Technician (Tech)</option>
                         <option value="client">Tenant Client (Client)</option>
@@ -292,26 +292,26 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Password</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">Password</label>
                     <input
                         type="password"
                         name="password"
                         minlength="8"
                         required
                         placeholder="Min. 8 characters"
-                        class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-blue-500"
+                        class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] placeholder:text-slate-500 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                     >
                 </div>
             </div>
 
             <div id="createCompanyGroup" class="hidden">
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                    Assigned Tenant Company <span class="text-rose-400">*</span>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">
+                    Assigned Tenant Company <span class="text-rose-300">*</span>
                 </label>
                 <select
                     id="createUserCompany"
                     name="company_id"
-                    class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                    class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                 >
                     <option value="">Select tenant organization...</option>
                     @foreach($companies as $company)
@@ -320,15 +320,15 @@
                 </select>
             </div>
 
-            <div id="createInternalHint" class="p-3 rounded-xl bg-[#070b14] border border-slate-800 text-xs text-slate-400">
-                Internal <strong class="text-slate-200">Admin</strong> and <strong class="text-slate-200">Tech</strong> roles operate under <strong class="text-indigo-300">Nexus Internal</strong> (company_id = null).
+            <div id="createInternalHint" class="p-3 rounded-xl bg-[#061015] border border-slate-300/15 text-xs text-[#94A3B8]">
+                Internal <strong class="text-[#F8FAFC]">Admin</strong> and <strong class="text-[#F8FAFC]">Tech</strong> roles operate under <strong class="text-teal-300">Nexus Internal</strong> (company_id = null).
             </div>
 
-            <div class="flex justify-end gap-3 pt-3 border-t border-slate-800">
-                <button type="button" onclick="closeCreateUserModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white border border-slate-800 cursor-pointer">
+            <div class="flex justify-end gap-3 pt-3 border-t border-slate-200/10">
+                <button type="button" onclick="closeCreateUserModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.11] text-slate-200 border border-slate-300/15 transition cursor-pointer">
                     Cancel
                 </button>
-                <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/20 cursor-pointer">
+                <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white shadow-lg shadow-teal-950/50 border border-teal-400/25 transition cursor-pointer">
                     Create Account
                 </button>
             </div>
@@ -340,12 +340,12 @@
 <div
     id="editUserModal"
     onclick="if (event.target === this) closeEditUserModal()"
-    class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4"
+    class="hidden fixed inset-0 z-50 bg-[#03090C]/80 backdrop-blur-sm items-center justify-center p-4"
 >
-    <div class="w-full max-w-lg bg-[#0d1322] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-800 bg-[#0b101d] flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">Edit User Account</h3>
-            <button type="button" onclick="closeEditUserModal()" class="text-slate-400 hover:text-white transition cursor-pointer">
+    <div class="w-full max-w-lg bg-[#0A1920]/95 backdrop-blur-2xl border border-slate-200/15 ring-1 ring-inset ring-white/[0.06] rounded-2xl shadow-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200/10 bg-[#08151B]/90 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-[#F8FAFC]">Edit User Account</h3>
+            <button type="button" onclick="closeEditUserModal()" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition cursor-pointer">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         </div>
@@ -356,37 +356,37 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Full Name</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">Full Name</label>
                     <input
                         id="editUserName"
                         type="text"
                         name="name"
                         required
-                        class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                        class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                     >
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Email Address</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">Email Address</label>
                     <input
                         id="editUserEmail"
                         type="email"
                         name="email"
                         required
-                        class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                        class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                     >
                 </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">System Role</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">System Role</label>
                     <select
                         id="editUserRole"
                         name="role"
                         required
                         onchange="toggleCompanyField('editUserRole', 'editCompanyGroup', 'editUserCompany')"
-                        class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                        class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                     >
                         <option value="admin">Admin</option>
                         <option value="tech">Tech</option>
@@ -395,25 +395,25 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">New Password (Optional)</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">New Password (Optional)</label>
                     <input
                         type="password"
                         name="password"
                         minlength="8"
                         placeholder="Leave blank to keep current"
-                        class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-blue-500"
+                        class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] placeholder:text-slate-500 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                     >
                 </div>
             </div>
 
             <div id="editCompanyGroup" class="hidden">
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                    Assigned Tenant Company <span class="text-rose-400">*</span>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8] mb-1.5">
+                    Assigned Tenant Company <span class="text-rose-300">*</span>
                 </label>
                 <select
                     id="editUserCompany"
                     name="company_id"
-                    class="w-full bg-[#070b14] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                    class="w-full bg-[#061015] border border-slate-300/15 rounded-xl px-4 py-2.5 text-sm text-[#F1F5F9] focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"
                 >
                     <option value="">Select tenant organization...</option>
                     @foreach($companies as $company)
@@ -422,11 +422,11 @@
                 </select>
             </div>
 
-            <div class="flex justify-end gap-3 pt-3 border-t border-slate-800">
-                <button type="button" onclick="closeEditUserModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white border border-slate-800 cursor-pointer">
+            <div class="flex justify-end gap-3 pt-3 border-t border-slate-200/10">
+                <button type="button" onclick="closeEditUserModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.11] text-slate-200 border border-slate-300/15 transition cursor-pointer">
                     Cancel
                 </button>
-                <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/20 cursor-pointer">
+                <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white shadow-lg shadow-teal-950/50 border border-teal-400/25 transition cursor-pointer">
                     Update Account
                 </button>
             </div>
