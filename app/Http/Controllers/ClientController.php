@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Asset;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Notifications\TicketActivityNotification;
+use App\Services\AutoDispatchService;
+use App\Services\PriorityScoringService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
@@ -20,23 +25,25 @@ class ClientController extends Controller
     {
         /** @var \App\Models\User $user */
         $user = Auth::user();
+        $company = $user->company;
 
         // حساب الإحصائيات
         $activeTicketsCount = $user->clientTickets()->whereIn('status', ['Open', 'In Progress', 'Escalated'])->count();
         $resolvedTicketsCount = $user->clientTickets()->where('status', 'Resolved')->count();
-        $assetsCount = $user->company->assets()->count();
+        $assetsCount = $company->assets()->count();
 
         // جلب التذاكر والأجهزة للشركة (مع تحميل الفني المسؤول بدون N+1 وحقول آمنة فقط)
         $tickets = $user->clientTickets()
             ->with([
-                'asset:id,name,serial_number',
+                'asset:id,name,serial_number,category',
                 'technician:id,name,email,avatar',
             ])
             ->latest()
             ->get();
-        $assets = $user->company->assets;
+        $assets = $company->assets;
 
         return view('client.dashboard', compact(
+            'company',
             'activeTicketsCount',
             'resolvedTicketsCount',
             'assetsCount',
@@ -45,39 +52,65 @@ class ClientController extends Controller
         ));
     }
 
-    // 2. دالة تخزين التذكرة الجديدة القادمة من الـ Modal
-    public function storeTicket(Request $request)
-    {
+    // 2. دالة تخزين التذكرة الجديدة القادمة من الـ Modal (Weighted Priority Engine + Trigger A Auto-Dispatch)
+    public function storeTicket(
+        Request $request,
+        PriorityScoringService $scoringService,
+        AutoDispatchService $autoDispatch,
+    ): RedirectResponse {
         /** @var \App\Models\User $user */
         $user = Auth::user();
 
-        // التحقق من المدخلات
-        $request->validate([
-            'category' => 'required|string',
+        $validated = $request->validate([
+            'category' => ['required', 'string', Rule::in(['Hardware', 'Software', 'Network'])],
             'asset_id' => [
                 'required',
                 Rule::exists('assets', 'id')->where(fn ($query) => $query->where('company_id', $user->company_id)),
             ],
-            'priority' => 'required|in:P1,P2,P3',
-            'description' => 'required|string|max:1000',
+            'impact'      => ['required', 'integer', 'in:1,2,3'],
+            'urgency'     => ['required', 'integer', 'in:1,2,3'],
+            'description' => ['required', 'string', 'max:1000'],
         ]);
 
-        // إنشاء التذكرة وربطها بالداتابيس
+        $asset = Asset::where('company_id', $user->company_id)->findOrFail($validated['asset_id']);
+        $company = $user->company;
+
+        // Server-side deterministic calculation (ignores any tampered priority/priority_score in request)
+        $scoring = $scoringService->calculate(
+            impact: (int) $validated['impact'],
+            urgency: (int) $validated['urgency'],
+            asset: $asset,
+            company: $company ?? 'Bronze',
+        );
+
         $ticket = Ticket::create([
-            'company_id' => $user->company_id,
-            'asset_id' => $request->asset_id,
-            'client_id' => $user->id,
-            'tech_id' => null,
-            'category' => $request->category,
-            'priority' => $request->priority,
-            'status' => 'Open',
-            'description' => $request->description,
-            'sla_breached' => false,
+            'company_id'     => $user->company_id,
+            'asset_id'       => $asset->id,
+            'client_id'      => $user->id,
+            'tech_id'        => null,
+            'category'       => $validated['category'],
+            'priority'       => $scoring['priority'],
+            'impact'         => $scoring['impact'],
+            'urgency'        => $scoring['urgency'],
+            'priority_score' => $scoring['priority_score'],
+            'status'         => 'Open',
+            'description'    => $validated['description'],
+            'sla_breached'   => false,
         ]);
 
+        $ticketCode = 'TCK-' . str_pad((string) $ticket->id, 4, '0', STR_PAD_LEFT);
+
+        // Trigger A — Work-Conserving Auto-Dispatch
+        $assignedTech = $autoDispatch->dispatchTicket($ticket);
+
+        if ($assignedTech !== null) {
+            return redirect()->route('client.dashboard')
+                ->with('success', "Ticket {$ticketCode} ({$ticket->priority}) created and auto-dispatched to {$assignedTech->name}!");
+        }
+
+        // All techs are busy -> leave Open and notify Admins
         if (Schema::hasTable('notifications')) {
-            $ticketCode = 'TCK-' . str_pad((string) $ticket->id, 4, '0', STR_PAD_LEFT);
-            $companyName = $user->company?->name ?? 'Client Branch';
+            $companyName = $company?->name ?? 'Client Branch';
             $admins = User::where('role', 'admin')->get();
 
             if ($admins->isNotEmpty()) {
@@ -92,7 +125,40 @@ class ClientController extends Controller
             }
         }
 
-        return redirect()->route('client.dashboard')->with('success', 'Ticket created successfully!');
+        return redirect()->route('client.dashboard')
+            ->with('success', "Ticket {$ticketCode} ({$ticket->priority}) created successfully!");
+    }
+
+    // 3. إلغاء / حذف تذكرة مفتوحة غير معينة لفني (مع فحص IDOR والتزامن)
+    public function destroyTicket(Ticket $ticket): RedirectResponse
+    {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        $ticketCode = 'TCK-' . str_pad((string) $ticket->id, 4, '0', STR_PAD_LEFT);
+
+        $outcome = DB::transaction(function () use ($ticket, $user): string {
+            $lockedTicket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
+
+            if ((int) $lockedTicket->company_id !== (int) $user->company_id) {
+                abort(403, 'Unauthorized access to another organization\'s ticket.');
+            }
+
+            if ($lockedTicket->status !== 'Open' || $lockedTicket->tech_id !== null) {
+                return 'already_assigned';
+            }
+
+            $lockedTicket->delete();
+
+            return 'deleted';
+        });
+
+        if ($outcome === 'already_assigned') {
+            return redirect()->route('client.dashboard')
+                ->with('error', 'Cannot cancel this ticket because a technician has already been assigned.');
+        }
+
+        return redirect()->route('client.dashboard')
+            ->with('success', "Ticket {$ticketCode} has been cancelled and removed.");
     }
 
     // صفحة أصول الشركة (الأجهزة)
@@ -113,24 +179,22 @@ class ClientController extends Controller
 
         return view('client.settings', compact('user'));
     }
+
     // دالة تحديث الباسوورد
     public function updatePassword(Request $request)
     {
-        // 1. التحقق: لازم الباسوورد القديم يكون صح، والجديد لا يقل عن 8 أحرف ومطابق للتأكيد
         $request->validate([
             'current_password' => 'required|current_password',
-            'password' => 'required|min:8|confirmed',
+            'password'         => 'required|min:8|confirmed',
         ]);
 
         /** @var \App\Models\User $user */
         $user = Auth::user();
 
-        // 2. تحديث الباسوورد وتشفيره
         $user->update([
-            'password' => Hash::make($request->password)
+            'password' => Hash::make($request->password),
         ]);
 
-        // 3. نرجعه لنفس الصفحة مع رسالة نجاح
         return back()->with('success', 'Password updated successfully!');
     }
 
@@ -138,18 +202,17 @@ class ClientController extends Controller
     public function updateAvatar(Request $request)
     {
         $request->validate([
-            'avatar' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048', // 2 ميجا كحد أقصى
+            'avatar' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048',
         ]);
 
         /** @var \App\Models\User $user */
         $user = Auth::user();
 
         if ($request->hasFile('avatar')) {
-            // حفظ الصورة في مجلد storage/app/public/avatars
             $path = $request->file('avatar')->store('avatars', 'public');
 
             $user->update([
-                'avatar' => $path
+                'avatar' => $path,
             ]);
         }
 

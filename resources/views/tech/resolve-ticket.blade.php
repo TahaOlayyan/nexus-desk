@@ -55,9 +55,9 @@
             <span class="font-mono tabular-nums text-sm font-bold px-3.5 py-1.5 rounded-xl bg-teal-400/14 text-teal-200 border border-teal-400/30">
                 TCK-{{ str_pad($ticket->id, 4, '0', STR_PAD_LEFT) }}
             </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border {{ $priorityMeta['pill'] }}">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-mono tabular-nums text-xs font-semibold border {{ $priorityMeta['pill'] }}">
                 <span class="w-1.5 h-1.5 rounded-full {{ $priorityMeta['dot'] }}"></span>
-                {{ $priorityMeta['text'] }}
+                <span>{{ $ticket->priority }} &middot; {{ $ticket->priority_score }}/27</span>
             </span>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border {{ $statusMeta['pill'] }}">
                 <span class="w-1.5 h-1.5 rounded-full {{ $statusMeta['dot'] }}"></span>

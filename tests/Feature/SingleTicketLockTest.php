@@ -16,6 +16,7 @@ class SingleTicketLockTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
+        $admin = User::where('role', 'admin')->firstOrFail();
         $busyTech = User::where('email', 'tech1@nexusdesk.com')->firstOrFail();
         $availableTech = User::where('email', 'tech2@nexusdesk.com')->firstOrFail();
         $openTicket = Ticket::where('status', 'Open')->whereNull('tech_id')->firstOrFail();
@@ -30,6 +31,10 @@ class SingleTicketLockTest extends TestCase
             ->assertSee('Ahmad Mansour')
             ->assertSee('mailto:client@arabbank.com', false)
             ->assertSee('Locked — Finish Active Task');
+
+        // Free tech2 via Admin Unassign so we can verify the Available empty dispatch UI
+        $tech2Active = Ticket::where('tech_id', $availableTech->id)->where('status', 'In Progress')->firstOrFail();
+        $this->actingAs($admin)->post(route('admin.tickets.unassign', $tech2Active))->assertRedirect(route('admin.dashboard'));
 
         // Available tech sees empty dispatch state and active Assign to Me buttons
         $this->actingAs($availableTech)
@@ -56,7 +61,7 @@ class SingleTicketLockTest extends TestCase
         $this->assertEquals(1, Ticket::where('tech_id', $busyTech->id)->where('status', 'In Progress')->count());
     }
 
-    public function test_releasing_escalating_or_resolving_active_ticket_unlocks_tech_to_claim_new_ticket(): void
+    public function test_releasing_escalating_or_resolving_active_ticket_unlocks_tech_or_auto_pulls_next_ticket(): void
     {
         $this->seed(DatabaseSeeder::class);
 
@@ -64,7 +69,7 @@ class SingleTicketLockTest extends TestCase
         $initialActive = Ticket::where('tech_id', $tech->id)->where('status', 'In Progress')->firstOrFail();
         $openTickets = Ticket::where('status', 'Open')->whereNull('tech_id')->orderBy('id')->take(3)->get();
 
-        // 1. RELEASE unlocks tech -> can claim Open Ticket #1
+        // 1. RELEASE unlocks tech (since tech2 & tech3 are busy, ticket stays Open) -> tech can claim Open Ticket #1
         $this->actingAs($tech)
             ->post(route('tech.tickets.release', $initialActive))
             ->assertRedirect();
@@ -102,7 +107,7 @@ class SingleTicketLockTest extends TestCase
         $this->assertEquals('In Progress', $ticketB->status);
         $this->assertEquals($tech->id, $ticketB->tech_id);
 
-        // 3. RESOLVE unlocks tech -> can claim Open Ticket #3
+        // 3. RESOLVE marks ticketB Resolved and Trigger B auto-pulls the highest priority Open ticket (keeping 1 / 1 single-ticket lock!)
         $this->actingAs($tech)
             ->post(route('tech.tickets.resolve', $ticketB), [
                 'root_cause'    => 'Stale ARP cache entry on distribution VLAN',
@@ -113,17 +118,7 @@ class SingleTicketLockTest extends TestCase
 
         $ticketB->refresh();
         $this->assertEquals('Resolved', $ticketB->status);
-        $this->assertEquals(0, Ticket::where('tech_id', $tech->id)->where('status', 'In Progress')->count());
-
-        $ticketC = $openTickets[2];
-        $this->actingAs($tech)
-            ->post(route('tech.tickets.claim', $ticketC))
-            ->assertRedirect()
-            ->assertSessionHas('success');
-
-        $ticketC->refresh();
-        $this->assertEquals('In Progress', $ticketC->status);
-        $this->assertEquals($tech->id, $ticketC->tech_id);
+        $this->assertEquals(1, Ticket::where('tech_id', $tech->id)->where('status', 'In Progress')->count());
     }
 
     public function test_admin_force_assign_enforces_single_ticket_lock_and_syncs_availability_ui(): void
@@ -137,13 +132,26 @@ class SingleTicketLockTest extends TestCase
         $openTicket = Ticket::where('status', 'Open')->whereNull('tech_id')->firstOrFail();
         $resolvedTicket = Ticket::where('status', 'Resolved')->firstOrFail();
 
-        // Admin Dashboard & Users table reflect live 2/3 availability and TCK-0013 lock
+        // Golden Seeder starts all 3 technicians Busy (0 / 3 Available)
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('2 / 3 Available')
+            ->assertSee('0 / 3 Available')
+            ->assertSee('Zaid Al-Masri (Busy — TCK-0013)')
+            ->assertSee('Mohammad Khoury (Busy — TCK-0015)')
+            ->assertSee('Tariq Al-Omari (Busy — TCK-0016)');
+
+        // Unassign tech2 so 1 / 3 becomes Available for Force Assign verification
+        $tech2Active = Ticket::where('tech_id', $availableTech->id)->where('status', 'In Progress')->firstOrFail();
+        $this->actingAs($admin)
+            ->post(route('admin.tickets.unassign', $tech2Active))
+            ->assertRedirect(route('admin.dashboard'));
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('1 / 3 Available')
             ->assertSee('Mohammad Khoury (Available)')
-            ->assertSee('Tariq Al-Omari (Available)')
             ->assertSee('Zaid Al-Masri (Busy — TCK-0013)');
 
         $this->actingAs($admin)
@@ -177,7 +185,7 @@ class SingleTicketLockTest extends TestCase
         $resolvedTicket->refresh();
         $this->assertEquals('Resolved', $resolvedTicket->status);
 
-        // 3. Force Assign to AVAILABLE tech -> succeeds and updates KPI to 1 / 3 Available
+        // 3. Force Assign to AVAILABLE tech -> succeeds and updates KPI back to 0 / 3 Available
         $this->actingAs($admin)
             ->post(route('admin.tickets.assign', $openTicket), [
                 'tech_id' => $availableTech->id,
@@ -193,6 +201,6 @@ class SingleTicketLockTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('1 / 3 Available');
+            ->assertSee('0 / 3 Available');
     }
 }

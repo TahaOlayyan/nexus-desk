@@ -95,7 +95,7 @@
                             <td class="px-5 py-4 whitespace-nowrap">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-mono tabular-nums text-xs font-semibold border {{ $pMeta['pill'] }}">
                                     <span class="w-1.5 h-1.5 rounded-full {{ $pMeta['dot'] }}"></span>
-                                    {{ $ticket->priority }}
+                                    <span>{{ $ticket->priority }} &middot; {{ $ticket->priority_score }}/27</span>
                                 </span>
                             </td>
                             <td class="px-5 py-4 min-w-[200px]">

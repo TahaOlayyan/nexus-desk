@@ -259,11 +259,12 @@
                     <nav class="mt-2.5 flex flex-col gap-1.5">
                         @php
                             $adminNav = [
-                                ['route' => 'admin.dashboard',       'match' => 'admin.dashboard',   'icon' => 'layout-dashboard', 'label' => 'Dashboard'],
-                                ['route' => 'admin.companies.index', 'match' => 'admin.companies.*', 'icon' => 'building-2',       'label' => 'Companies'],
-                                ['route' => 'admin.assets.index',    'match' => 'admin.assets.*',    'icon' => 'server',           'label' => 'Asset Inventory'],
-                                ['route' => 'admin.users.index',     'match' => 'admin.users.*',     'icon' => 'users',            'label' => 'Users & Techs'],
-                                ['route' => 'admin.sla.reports',     'match' => 'admin.sla.*',       'icon' => 'bar-chart-3',      'label' => 'SLA Reports'],
+                                ['route' => 'admin.dashboard',        'match' => 'admin.dashboard',        'icon' => 'layout-dashboard', 'label' => 'Dashboard'],
+                                ['route' => 'admin.tickets.resolved', 'match' => 'admin.tickets.resolved', 'icon' => 'check-circle-2',   'label' => 'Resolved Archive'],
+                                ['route' => 'admin.companies.index',  'match' => 'admin.companies.*',      'icon' => 'building-2',       'label' => 'Companies'],
+                                ['route' => 'admin.assets.index',     'match' => 'admin.assets.*',         'icon' => 'server',           'label' => 'Asset Inventory'],
+                                ['route' => 'admin.users.index',      'match' => 'admin.users.*',          'icon' => 'users',            'label' => 'Users & Techs'],
+                                ['route' => 'admin.sla.reports',      'match' => 'admin.sla.*',            'icon' => 'bar-chart-3',      'label' => 'SLA Reports'],
                             ];
                         @endphp
 
@@ -381,6 +382,7 @@
 
         lucide.createIcons();
     </script>
+    @include('partials.live-sync-poller')
 </body>
 
 </html>

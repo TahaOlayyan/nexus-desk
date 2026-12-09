@@ -24,6 +24,24 @@
     </div>
 @endif
 
+@if(session('error'))
+    <div class="mb-6 p-4 rounded-2xl bg-rose-400/14 border border-rose-400/30 text-rose-300 text-sm flex items-center gap-2.5 shadow-lg backdrop-blur-xl">
+        <i data-lucide="alert-circle" class="w-4 h-4 text-rose-300 shrink-0"></i>
+        <span>{{ session('error') }}</span>
+    </div>
+@endif
+
+@if($errors->any())
+    <div class="mb-6 p-4 rounded-2xl bg-rose-400/14 border border-rose-400/30 text-rose-300 text-sm space-y-1 shadow-lg backdrop-blur-xl">
+        @foreach($errors->all() as $error)
+            <div class="flex items-center gap-2">
+                <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                <span>{{ $error }}</span>
+            </div>
+        @endforeach
+    </div>
+@endif
+
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
     <div class="nx-fade-up nx-stagger-1 bg-[#172B35]/78 backdrop-blur-xl border border-white/12 ring-1 ring-inset ring-white/[0.05] rounded-2xl p-5 shadow-[0_10px_32px_rgba(4,12,17,0.28)] hover:border-teal-300/25 hover:-translate-y-[2px] transition-all duration-200">
         <div class="flex items-center justify-between">
@@ -71,11 +89,15 @@
                     <th class="px-6 py-3.5">Status</th>
                     <th class="px-6 py-3.5">Assigned Tech</th>
                     <th class="px-6 py-3.5">Created At</th>
+                    <th class="px-6 py-3.5 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-white/[0.07] text-[#E2ECEF]">
                 @forelse ($tickets as $ticket)
                     @php
+                        $ticketCode = 'TCK-' . str_pad((string) $ticket->id, 4, '0', STR_PAD_LEFT);
+                        $canCancel = $ticket->status === 'Open' && $ticket->tech_id === null;
+
                         $statusBadge = match ($ticket->status) {
                             'Open'        => ['pill' => 'bg-sky-400/12 text-sky-300 border-sky-400/25',             'dot' => 'bg-sky-400'],
                             'In Progress' => ['pill' => 'bg-teal-400/14 text-teal-200 border-teal-400/30',          'dot' => 'bg-teal-300'],
@@ -91,13 +113,13 @@
                     @endphp
                     <tr class="hover:bg-teal-300/[0.06] transition-colors duration-150">
                         <td class="px-6 py-4 font-mono tabular-nums font-semibold text-teal-200 whitespace-nowrap">
-                            TCK-{{ str_pad($ticket->id, 4, '0', STR_PAD_LEFT) }}
+                            {{ $ticketCode }}
                         </td>
-                        <td class="px-6 py-4 font-medium text-[#F8FAFC]">{{ $ticket->asset->name }}</td>
+                        <td class="px-6 py-4 font-medium text-[#F8FAFC]">{{ $ticket->asset?->name ?? 'N/A' }}</td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-mono tabular-nums text-xs font-semibold border {{ $priorityBadge['pill'] }}">
                                 <span class="w-1.5 h-1.5 rounded-full {{ $priorityBadge['dot'] }}"></span>
-                                {{ $ticket->priority }}
+                                <span>{{ $ticket->priority }}</span>
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
@@ -157,10 +179,27 @@
                             @endif
                         </td>
                         <td class="px-6 py-4 font-mono tabular-nums text-[#94AEB8] text-xs whitespace-nowrap">{{ $ticket->created_at->format('Y-m-d') }}</td>
+                        <td class="px-6 py-4 text-right whitespace-nowrap">
+                            @if($canCancel)
+                                <button
+                                    type="button"
+                                    onclick="openCancelTicketModal(this)"
+                                    data-ticket-id="{{ $ticket->id }}"
+                                    data-ticket-code="{{ $ticketCode }}"
+                                    data-asset-name="{{ $ticket->asset?->name ?? 'Asset' }}"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/[0.06] hover:bg-rose-400/14 text-slate-200 hover:text-rose-300 border border-white/12 hover:border-rose-400/30 transition-all duration-200 cursor-pointer"
+                                >
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    <span>Cancel</span>
+                                </button>
+                            @else
+                                <span class="text-xs text-[#94AEB8]/50 select-none">&mdash;</span>
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-10 text-center text-[#94AEB8]">No tickets found for your branch.</td>
+                        <td colspan="7" class="px-6 py-10 text-center text-[#94AEB8]">No tickets found for your branch.</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -169,52 +208,75 @@
 </div>
 
 <!-- Open New Ticket Modal -->
-<div id="ticketModal" class="hidden fixed inset-0 z-50 bg-[#081318]/65 backdrop-blur-sm flex items-center justify-center p-4">
+<div id="ticketModal" class="{{ $errors->any() ? 'flex' : 'hidden' }} fixed inset-0 z-50 bg-[#081318]/65 backdrop-blur-sm items-center justify-center p-4">
     <div class="nx-modal-panel bg-[#152832]/95 backdrop-blur-2xl border border-white/15 ring-1 ring-inset ring-white/[0.06] rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.5)] overflow-hidden w-full max-w-lg">
         <div class="px-6 py-4 border-b border-white/10 bg-[#12232C]/90 flex items-center justify-between">
-            <h3 class="text-sm font-bold text-[#F8FAFC]">Open New Ticket</h3>
-            <span class="text-xs text-[#94AEB8]">Branch incident</span>
+            <div>
+                <h3 class="text-sm font-bold text-[#F8FAFC]">Open New Ticket</h3>
+                <p class="text-xs text-[#94AEB8]">Priority is assigned automatically by IT Operations</p>
+            </div>
+            <button type="button" onclick="closeTicketModal()" class="p-1.5 rounded-lg text-slate-300/80 hover:text-white hover:bg-white/[0.08] transition cursor-pointer">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
         </div>
 
         <form action="{{ route('client.tickets.store') }}" method="POST" class="p-6 space-y-4">
             @csrf
-            <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-[#94AEB8] mb-1.5">Category</label>
-                <select name="category" required class="w-full bg-[#0F1F27]/90 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition">
-                    <option value="" disabled selected>Select category...</option>
-                    <option value="Hardware">Hardware</option>
-                    <option value="Software">Software</option>
-                    <option value="Network">Network</option>
-                </select>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-[#94AEB8] mb-1.5">Incident Category</label>
+                    <select name="category" required class="w-full bg-[#0F1F27]/90 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition">
+                        <option value="" disabled {{ old('category') ? '' : 'selected' }}>Select category...</option>
+                        <option value="Hardware" {{ old('category') === 'Hardware' ? 'selected' : '' }}>Hardware</option>
+                        <option value="Software" {{ old('category') === 'Software' ? 'selected' : '' }}>Software</option>
+                        <option value="Network" {{ old('category') === 'Network' ? 'selected' : '' }}>Network</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-[#94AEB8] mb-1.5">Affected Asset</label>
+                    <select id="ticketAssetSelect" name="asset_id" required class="w-full bg-[#0F1F27]/90 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition">
+                        <option value="" disabled {{ old('asset_id') ? '' : 'selected' }}>Select an asset...</option>
+                        @foreach($assets as $asset)
+                            <option
+                                value="{{ $asset->id }}"
+                                {{ (string) old('asset_id') === (string) $asset->id ? 'selected' : '' }}
+                            >
+                                {{ $asset->name }} ({{ $asset->serial_number }})
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-[#94AEB8] mb-1.5">Asset</label>
-                <select name="asset_id" required class="w-full bg-[#0F1F27]/90 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition">
-                    <option value="" disabled selected>Select an asset...</option>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="ticketImpactSelect" class="block text-xs font-semibold uppercase tracking-wider text-[#94AEB8] mb-1.5">Business Impact</label>
+                    <select id="ticketImpactSelect" name="impact" required class="w-full bg-[#0F1F27]/90 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition">
+                        <option value="1" {{ (int) old('impact', 1) === 1 ? 'selected' : '' }}>Single User</option>
+                        <option value="2" {{ (int) old('impact', 1) === 2 ? 'selected' : '' }}>Department / Team</option>
+                        <option value="3" {{ (int) old('impact', 1) === 3 ? 'selected' : '' }}>Organization-Wide / Critical</option>
+                    </select>
+                </div>
 
-                    @foreach($assets as $asset)
-                        <option value="{{ $asset->id }}">{{ $asset->name }} ({{ $asset->serial_number }})</option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-[#94AEB8] mb-1.5">Priority</label>
-                <select name="priority" required class="w-full bg-[#0F1F27]/90 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition">
-                    <option value="P1">P1 - Critical</option>
-                    <option value="P2">P2 - Medium</option>
-                    <option value="P3" selected>P3 - Standard</option>
-                </select>
+                <div>
+                    <label for="ticketUrgencySelect" class="block text-xs font-semibold uppercase tracking-wider text-[#94AEB8] mb-1.5">Operational Urgency</label>
+                    <select id="ticketUrgencySelect" name="urgency" required class="w-full bg-[#0F1F27]/90 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition">
+                        <option value="1" {{ (int) old('urgency', 1) === 1 ? 'selected' : '' }}>Minor Slowdown / Workaround</option>
+                        <option value="2" {{ (int) old('urgency', 1) === 2 ? 'selected' : '' }}>Workflow Degraded</option>
+                        <option value="3" {{ (int) old('urgency', 1) === 3 ? 'selected' : '' }}>Operations Halted</option>
+                    </select>
+                </div>
             </div>
 
             <div>
                 <label class="block text-xs font-semibold uppercase tracking-wider text-[#94AEB8] mb-1.5">Description</label>
-                <textarea name="description" rows="3" required placeholder="Detailed failure symptoms..." class="w-full bg-[#0F1F27]/90 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-400/75 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition"></textarea>
+                <textarea name="description" rows="3" required placeholder="Detailed failure symptoms..." class="w-full bg-[#0F1F27]/90 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-400/75 focus:outline-none focus:border-teal-400/60 focus:ring-2 focus:ring-teal-400/20 transition">{{ old('description') }}</textarea>
             </div>
 
             <div class="flex justify-end gap-3 pt-4 border-t border-white/10">
-                <button type="button" id="closeModalBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/[0.08] hover:bg-white/[0.14] text-slate-100 border border-white/15 transition-all duration-200 cursor-pointer">
+                <button type="button" id="closeModalBtn" onclick="closeTicketModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/[0.08] hover:bg-white/[0.14] text-slate-100 border border-white/15 transition-all duration-200 cursor-pointer">
                     Cancel
                 </button>
                 <button type="submit" class="bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-[#071A1E] font-semibold shadow-lg shadow-teal-950/30 px-5 py-2 rounded-xl text-xs transition-all duration-200 hover:-translate-y-[1px] active:translate-y-0 cursor-pointer">
@@ -224,18 +286,111 @@
         </form>
     </div>
 </div>
+
+<!-- Cancel Unassigned Ticket Confirmation Modal -->
+<div
+    id="cancelTicketModal"
+    onclick="if (event.target === this) closeCancelTicketModal()"
+    class="hidden fixed inset-0 z-50 bg-[#081318]/65 backdrop-blur-sm items-center justify-center p-4"
+>
+    <div class="nx-modal-panel bg-[#152832]/95 backdrop-blur-2xl border border-white/15 ring-1 ring-inset ring-white/[0.06] rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.5)] overflow-hidden w-full max-w-md">
+        <div class="px-6 py-4 border-b border-white/10 bg-[#12232C]/90 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-rose-400/14 border border-rose-400/30 flex items-center justify-center text-rose-300">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-[#F8FAFC]">Cancel Unassigned Ticket</h3>
+                    <p class="text-xs text-[#94AEB8]">Remove queued incident before technician dispatch</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeCancelTicketModal()" class="p-1.5 rounded-lg text-slate-300/80 hover:text-white hover:bg-white/[0.08] transition cursor-pointer">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <form id="cancelTicketForm" method="POST" action="" class="p-6 space-y-4">
+            @csrf
+            @method('DELETE')
+
+            <div class="p-4 rounded-xl bg-[#0F1F27]/90 border border-white/12 space-y-1">
+                <div id="cancelModalTicketCode" class="font-mono tabular-nums text-xs font-bold text-teal-200">TCK-0000</div>
+                <div id="cancelModalAssetName" class="text-sm font-semibold text-[#F8FAFC]">—</div>
+            </div>
+
+            <p class="text-xs text-[#94AEB8] leading-relaxed">
+                Are you sure you want to permanently cancel this ticket? Once a field technician claims or is dispatched to the incident, cancellation is locked.
+            </p>
+
+            <div class="flex justify-end gap-3 pt-3 border-t border-white/10">
+                <button type="button" onclick="closeCancelTicketModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/[0.08] hover:bg-white/[0.14] text-slate-100 border border-white/15 transition-all duration-200 cursor-pointer">
+                    Keep Ticket
+                </button>
+                <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold bg-rose-500 hover:bg-rose-400 text-white shadow-lg shadow-rose-950/30 transition-all duration-200 cursor-pointer">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>Confirm Cancel</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
 <script>
-    const modal = document.getElementById("ticketModal");
-    const openBtn = document.getElementById("openModalBtn");
-    const closeBtn = document.getElementById("closeModalBtn");
+    const modal = document.getElementById('ticketModal');
+    const openBtn = document.getElementById('openModalBtn');
+    const destroyTicketRouteTemplate = @json(route('client.tickets.destroy', ['ticket' => '__TICKET_ID__']));
 
-    openBtn.onclick = () => modal.classList.remove("hidden");
-    closeBtn.onclick = () => modal.classList.add("hidden");
-    window.onclick = (e) => {
-        if (e.target === modal) modal.classList.add("hidden");
-    };
+    function openTicketModal() {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    function closeTicketModal() {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    if (openBtn) {
+        openBtn.addEventListener('click', openTicketModal);
+    }
+
+    if (modal) {
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) {
+                closeTicketModal();
+            }
+        });
+    }
+
+    function openCancelTicketModal(button) {
+        const cancelModal = document.getElementById('cancelTicketModal');
+        const form = document.getElementById('cancelTicketForm');
+        const ticketId = button.getAttribute('data-ticket-id');
+        const ticketCode = button.getAttribute('data-ticket-code');
+        const assetName = button.getAttribute('data-asset-name');
+
+        form.action = destroyTicketRouteTemplate.replace('__TICKET_ID__', encodeURIComponent(ticketId));
+        document.getElementById('cancelModalTicketCode').textContent = ticketCode;
+        document.getElementById('cancelModalAssetName').textContent = assetName;
+
+        cancelModal.classList.remove('hidden');
+        cancelModal.classList.add('flex');
+    }
+
+    function closeCancelTicketModal() {
+        const cancelModal = document.getElementById('cancelTicketModal');
+        if (!cancelModal) return;
+        cancelModal.classList.add('hidden');
+        cancelModal.classList.remove('flex');
+    }
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            closeTicketModal();
+            closeCancelTicketModal();
+        }
+    });
 </script>
 @endpush

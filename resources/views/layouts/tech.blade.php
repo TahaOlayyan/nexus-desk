@@ -258,6 +258,7 @@
 
         lucide.createIcons();
     </script>
+    @include('partials.live-sync-poller')
 </body>
 
 </html>

@@ -22,9 +22,9 @@ class Sprint3AdminPortalTest extends TestCase
         $this->assertEquals(4, Company::count());
         $this->assertEquals(8, User::count());
         $this->assertEquals(12, Asset::count());
-        $this->assertEquals(14, Ticket::count());
+        $this->assertEquals(16, Ticket::count());
         $this->assertEquals(4, Ticket::where('status', 'Open')->whereNull('tech_id')->count());
-        $this->assertEquals(1, Ticket::where('status', 'In Progress')->count());
+        $this->assertEquals(3, Ticket::where('status', 'In Progress')->count());
         $this->assertEquals(2, Ticket::where('status', 'Escalated')->count());
         $this->assertEquals(7, Ticket::where('status', 'Resolved')->count());
 
@@ -57,6 +57,7 @@ class Sprint3AdminPortalTest extends TestCase
 
         foreach ([$tech, $client] as $nonAdmin) {
             $this->actingAs($nonAdmin)->get(route('admin.dashboard'))->assertForbidden();
+            $this->actingAs($nonAdmin)->get(route('admin.tickets.resolved'))->assertForbidden();
             $this->actingAs($nonAdmin)->get(route('admin.companies.index'))->assertForbidden();
             $this->actingAs($nonAdmin)->get(route('admin.assets.index'))->assertForbidden();
             $this->actingAs($nonAdmin)->get(route('admin.users.index'))->assertForbidden();
@@ -122,7 +123,7 @@ class Sprint3AdminPortalTest extends TestCase
             'id'                   => $company->id,
             'name'                 => 'Housing Bank HQ',
             'contract_tier'        => 'Silver',
-            'sla_response_minutes' => 90,
+            'sla_response_minutes' => 240,
         ]);
 
         // 2. Create & Update Asset (including Security category & Operational/Faulty status)
@@ -188,16 +189,22 @@ class Sprint3AdminPortalTest extends TestCase
         $client = User::where('email', 'client@arabbank.com')->firstOrFail();
         $asset = Asset::where('company_id', $client->company_id)->firstOrFail();
 
-        // 1. Client creates ticket -> notifies admin
+        // 1. Client creates ticket (all 3 seeded techs start busy -> stays Open and notifies admin)
         $this->actingAs($client)->post(route('client.tickets.store'), [
             'category'    => 'Network',
             'asset_id'    => $asset->id,
-            'priority'    => 'P1',
+            'impact'      => 3,
+            'urgency'     => 3,
             'description' => 'Primary MPLS link down across main headquarters.',
         ])->assertRedirect(route('client.dashboard'));
 
         $ticket = Ticket::latest('id')->firstOrFail();
         $this->assertEquals(1, $admin->unreadNotifications()->count());
+
+        // Free tech2 via Admin Unassign (and clear tech2's unassign alert) so tech2 can claim manually
+        $tech2Active = Ticket::where('tech_id', $tech2->id)->where('status', 'In Progress')->firstOrFail();
+        $this->actingAs($admin)->post(route('admin.tickets.unassign', $tech2Active))->assertRedirect(route('admin.dashboard'));
+        $tech2->notifications()->delete();
 
         // 2. Available tech (tech2) claims ticket -> notifies client
         $this->actingAs($tech2)->post(route('tech.tickets.claim', $ticket))->assertRedirect();
@@ -224,6 +231,9 @@ class Sprint3AdminPortalTest extends TestCase
         $this->assertNotNull($ticket->assigned_at);
         $this->assertEquals(1, $tech2->unreadNotifications()->count());
         $this->assertEquals(2, $client->unreadNotifications()->count());
+
+        // Clear background Open tickets so resolving $ticket tests pure resolution notifications cleanly
+        Ticket::where('status', 'Open')->delete();
 
         // 5. Tech2 resolves ticket -> notifies client + admin
         $this->actingAs($tech2)->post(route('tech.tickets.resolve', $ticket), [
@@ -252,5 +262,74 @@ class Sprint3AdminPortalTest extends TestCase
             ->post(route('notifications.readAll'))
             ->assertRedirect();
         $this->assertEquals(0, $admin->unreadNotifications()->count());
+    }
+
+    public function test_admin_resolved_archive_enforces_rbac_renders_audit_data_and_filters_accurately(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $tech1 = User::where('email', 'tech1@nexusdesk.com')->firstOrFail();
+        $arabBankClient = User::where('email', 'client@arabbank.com')->firstOrFail();
+        $arabBank = Company::where('name', 'Arab Bank')->firstOrFail();
+
+        // 1. RBAC: Non-admins strictly receive 403 Forbidden
+        $this->actingAs($tech1)->get(route('admin.tickets.resolved'))->assertForbidden();
+        $this->actingAs($arabBankClient)->get(route('admin.tickets.resolved'))->assertForbidden();
+
+        // 2. Unfiltered Resolved Archive shows all 7 seeded Resolved tickets + root_cause + tech names + Audit modal hooks
+        $this->actingAs($admin)
+            ->get(route('admin.tickets.resolved'))
+            ->assertOk()
+            ->assertSee('Resolved Archive')
+            ->assertSee('7 Records')
+            ->assertSee('TCK-0007')
+            ->assertSee('TCK-0005')
+            ->assertSee('TCK-0001')
+            ->assertSee('Degraded 10G SFP+ optical transceiver')
+            ->assertSee('Database connection pool exhaustion')
+            ->assertSee('Zaid Al-Masri')
+            ->assertSee('Mohammad Khoury')
+            ->assertSee('Tariq Al-Omari')
+            ->assertSee('openResolutionAuditModal(this)', false)
+            ->assertDontSee('TCK-0008') // Escalated ticket excluded
+            ->assertDontSee('TCK-0013'); // In Progress ticket excluded
+
+        // 3. Filter by company_id (Arab Bank -> TCK-0007 & TCK-0003 only)
+        $this->actingAs($admin)
+            ->get(route('admin.tickets.resolved', ['company_id' => $arabBank->id]))
+            ->assertOk()
+            ->assertSee('2 Records')
+            ->assertSee('TCK-0007')
+            ->assertSee('TCK-0003')
+            ->assertDontSee('TCK-0005')
+            ->assertDontSee('TCK-0001');
+
+        // 4. Filter by tech_id (tech1 Zaid Al-Masri -> TCK-0007 only)
+        $this->actingAs($admin)
+            ->get(route('admin.tickets.resolved', ['tech_id' => $tech1->id]))
+            ->assertOk()
+            ->assertSee('1 Record')
+            ->assertSee('TCK-0007')
+            ->assertDontSee('TCK-0005')
+            ->assertDontSee('TCK-0003');
+
+        // 5. Filter by sla=breached (TCK-0005 only)
+        $this->actingAs($admin)
+            ->get(route('admin.tickets.resolved', ['sla' => 'breached']))
+            ->assertOk()
+            ->assertSee('1 Record')
+            ->assertSee('TCK-0005')
+            ->assertSee('Database connection pool exhaustion')
+            ->assertDontSee('TCK-0007')
+            ->assertDontSee('TCK-0001');
+
+        // 6. Filter by search query q (ticket code & description keyword)
+        $this->actingAs($admin)
+            ->get(route('admin.tickets.resolved', ['q' => 'TCK-0001']))
+            ->assertOk()
+            ->assertSee('1 Record')
+            ->assertSee('TCK-0001')
+            ->assertDontSee('TCK-0007');
     }
 }

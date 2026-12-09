@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Notifications\TicketActivityNotification;
+use App\Services\AutoDispatchService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -31,9 +32,9 @@ class TechWorkspaceController extends Controller
         $openQueue = Ticket::with(['company', 'asset'])
             ->where('status', 'Open')
             ->whereNull('tech_id')
-            ->orderBy('priority', 'asc')
-            ->oldest()
-            ->get();
+            ->get()
+            ->sort([Ticket::class, 'compareByEffectiveScore'])
+            ->values();
 
         $resolvedTickets = Ticket::where('tech_id', $techId)
             ->where('status', 'Resolved')
@@ -174,20 +175,39 @@ class TechWorkspaceController extends Controller
         return back()->with('success', 'Ticket ' . $ticketCode . ' claimed and moved to your active dispatch.');
     }
 
-    // 4. Release / Unassign Ticket Back to Global Open Queue
-    public function release(Ticket $ticket)
+    // 4. Release / Unassign Ticket Back to Global Open Queue (Hands off to another available tech if any)
+    public function release(Ticket $ticket, AutoDispatchService $autoDispatch)
     {
-        if ($ticket->tech_id !== Auth::id() || $ticket->status !== 'In Progress') {
+        $currentTechId = Auth::id();
+
+        if ($ticket->tech_id !== $currentTechId || $ticket->status !== 'In Progress') {
             abort(403, 'Unauthorized action.');
         }
 
-        $ticket->update([
-            'tech_id'     => null,
-            'status'      => 'Open',
-            'assigned_at' => null,
-        ]);
+        $reassignedTech = DB::transaction(function () use ($ticket, $currentTechId, $autoDispatch): ?User {
+            $currentTech = User::whereKey($currentTechId)->lockForUpdate()->firstOrFail();
+            $lockedTicket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
 
-        return back()->with('success', 'Ticket TCK-' . str_pad($ticket->id, 4, '0', STR_PAD_LEFT) . ' released back to the global open queue.');
+            if ($lockedTicket->tech_id !== $currentTech->id || $lockedTicket->status !== 'In Progress') {
+                abort(403, 'Unauthorized action.');
+            }
+
+            $lockedTicket->update([
+                'tech_id'     => null,
+                'status'      => 'Open',
+                'assigned_at' => null,
+            ]);
+
+            return $autoDispatch->dispatchTicket($lockedTicket, excludeTechId: $currentTech->id);
+        });
+
+        $ticketCode = 'TCK-' . str_pad((string) $ticket->id, 4, '0', STR_PAD_LEFT);
+
+        if ($reassignedTech !== null) {
+            return back()->with('success', "Ticket {$ticketCode} released and handed off to {$reassignedTech->name}.");
+        }
+
+        return back()->with('success', "Ticket {$ticketCode} released back to the global open queue.");
     }
 
     // 5. Escalate Ticket with Mandatory Reason
@@ -239,10 +259,12 @@ class TechWorkspaceController extends Controller
         return view('tech.resolve-ticket', compact('ticket'));
     }
 
-    // 7. Save Technical Resolution, Actions Taken & Mark Ticket as Resolved
-    public function resolve(Request $request, Ticket $ticket)
+    // 7. Save Technical Resolution, Actions Taken & Mark Ticket as Resolved (+ Trigger B Auto-Dispatch Pull)
+    public function resolve(Request $request, Ticket $ticket, AutoDispatchService $autoDispatch)
     {
-        if ($ticket->tech_id !== Auth::id() || $ticket->status !== 'In Progress') {
+        $techId = Auth::id();
+
+        if ($ticket->tech_id !== $techId || $ticket->status !== 'In Progress') {
             abort(403, 'Unauthorized action.');
         }
 
@@ -253,25 +275,47 @@ class TechWorkspaceController extends Controller
             'worklog_notes'   => 'required|string|min:10',
         ]);
 
-        $ticket->update([
-            'root_cause'    => $request->root_cause,
-            'actions_taken' => $request->input('actions_taken', []),
-            'worklog_notes' => $request->worklog_notes,
-            'status'        => 'Resolved',
-            'resolved_at'   => now(),
-        ]);
+        /** @var array{resolved: Ticket, next: ?Ticket, tech: User} $result */
+        $result = DB::transaction(function () use ($request, $ticket, $techId, $autoDispatch): array {
+            $techUser = User::whereKey($techId)->lockForUpdate()->firstOrFail();
+            $lockedTicket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
 
-        $ticketCode = 'TCK-' . str_pad((string) $ticket->id, 4, '0', STR_PAD_LEFT);
+            if ($lockedTicket->tech_id !== $techUser->id || $lockedTicket->status !== 'In Progress') {
+                abort(403, 'Unauthorized action.');
+            }
+
+            $lockedTicket->update([
+                'root_cause'    => $request->root_cause,
+                'actions_taken' => $request->input('actions_taken', []),
+                'worklog_notes' => $request->worklog_notes,
+                'status'        => 'Resolved',
+                'resolved_at'   => now(),
+            ]);
+
+            $nextTicket = $autoDispatch->pullNextTicketForTech($techUser);
+
+            return [
+                'resolved' => $lockedTicket,
+                'next'     => $nextTicket,
+                'tech'     => $techUser,
+            ];
+        });
+
+        $resolvedTicket = $result['resolved'];
+        $nextTicket = $result['next'];
+        $techUser = $result['tech'];
+
+        $ticketCode = 'TCK-' . str_pad((string) $resolvedTicket->id, 4, '0', STR_PAD_LEFT);
 
         if (Schema::hasTable('notifications')) {
-            $ticket->loadMissing(['client', 'company', 'asset']);
+            $resolvedTicket->loadMissing(['client', 'company', 'asset']);
 
-            if ($ticket->client) {
-                $ticket->client->notify(new TicketActivityNotification(
-                    ticketId: $ticket->id,
+            if ($resolvedTicket->client) {
+                $resolvedTicket->client->notify(new TicketActivityNotification(
+                    ticketId: $resolvedTicket->id,
                     ticketCode: $ticketCode,
                     title: "Ticket {$ticketCode} Resolved",
-                    message: 'Your incident on ' . ($ticket->asset?->name ?? 'your asset') . ' was resolved by ' . Auth::user()->name . '.',
+                    message: 'Your incident on ' . ($resolvedTicket->asset?->name ?? 'your asset') . ' was resolved by ' . $techUser->name . '.',
                     type: 'success',
                     url: route('client.dashboard'),
                 ));
@@ -280,18 +324,25 @@ class TechWorkspaceController extends Controller
             $admins = User::where('role', 'admin')->get();
             if ($admins->isNotEmpty()) {
                 Notification::send($admins, new TicketActivityNotification(
-                    ticketId: $ticket->id,
+                    ticketId: $resolvedTicket->id,
                     ticketCode: $ticketCode,
                     title: "Ticket {$ticketCode} Resolved",
-                    message: Auth::user()->name . " resolved {$ticketCode} for " . ($ticket->company?->name ?? 'Tenant') . '.',
+                    message: $techUser->name . " resolved {$ticketCode} for " . ($resolvedTicket->company?->name ?? 'Tenant') . '.',
                     type: 'success',
                     url: route('admin.dashboard'),
                 ));
             }
         }
 
+        if ($nextTicket !== null) {
+            $nextCode = 'TCK-' . str_pad((string) $nextTicket->id, 4, '0', STR_PAD_LEFT);
+
+            return redirect()->route('tech.workspace')
+                ->with('success', "Ticket {$ticketCode} resolved! Auto-Dispatch assigned your next priority task: {$nextCode}.");
+        }
+
         return redirect()->route('tech.workspace')
-            ->with('success', 'Ticket ' . $ticketCode . ' marked as resolved and worklog saved!');
+            ->with('success', "Ticket {$ticketCode} marked as resolved and worklog saved!");
     }
 
     // 8. Technician Settings Page

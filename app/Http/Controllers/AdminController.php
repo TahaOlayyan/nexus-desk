@@ -48,14 +48,25 @@ class AdminController extends Controller
         $availableTechsCount = $technicians->where('active_tasks_count', 0)->count();
         $totalTechsCount = $technicians->count();
 
-        // Live Multi-Tenant Queue: Escalated & SLA Breached prioritized at the top
+        // Live Multi-Tenant Queue: Escalated & SLA Breached highlighted at top, then Effective Score DESC + Oldest Created At ASC
         $queueTickets = Ticket::with(['company', 'asset', 'technician'])
             ->whereIn('status', $activeStatuses)
-            ->orderByRaw("CASE WHEN status = 'Escalated' THEN 0 ELSE 1 END ASC")
-            ->orderByDesc('sla_breached')
-            ->orderByRaw("CASE priority WHEN 'P1' THEN 1 WHEN 'P2' THEN 2 ELSE 3 END ASC")
-            ->oldest('created_at')
-            ->get();
+            ->get()
+            ->sort(function (Ticket $a, Ticket $b): int {
+                $escalatedA = $a->status === 'Escalated' ? 0 : 1;
+                $escalatedB = $b->status === 'Escalated' ? 0 : 1;
+                if ($escalatedA !== $escalatedB) {
+                    return $escalatedA <=> $escalatedB;
+                }
+
+                $breachComparison = ((int) $b->sla_breached) <=> ((int) $a->sla_breached);
+                if ($breachComparison !== 0) {
+                    return $breachComparison;
+                }
+
+                return Ticket::compareByEffectiveScore($a, $b);
+            })
+            ->values();
 
         return view('admin.dashboard', compact(
             'totalActiveTickets',
@@ -189,11 +200,187 @@ class AdminController extends Controller
     }
 
     /**
+     * Unassign / Reclaim an In Progress Ticket back to Open WITHOUT triggering Auto-Dispatch.
+     */
+    public function unassignTicket(Ticket $ticket): RedirectResponse
+    {
+        $outcome = DB::transaction(function () use ($ticket): array {
+            $lockedTicket = Ticket::whereKey($ticket->id)->lockForUpdate()->first();
+
+            if (! $lockedTicket || $lockedTicket->status !== 'In Progress' || $lockedTicket->tech_id === null) {
+                return ['status' => 'invalid'];
+            }
+
+            $previousTech = User::whereKey($lockedTicket->tech_id)->lockForUpdate()->first();
+
+            $lockedTicket->update([
+                'tech_id'     => null,
+                'assigned_at' => null,
+                'status'      => 'Open',
+            ]);
+
+            return [
+                'status'        => 'unassigned',
+                'ticket'        => $lockedTicket,
+                'previous_tech' => $previousTech,
+            ];
+        });
+
+        if ($outcome['status'] === 'invalid') {
+            $message = 'Only active In Progress tickets with an assigned technician can be unassigned.';
+
+            return back()
+                ->with('error', $message)
+                ->withErrors(['ticket' => $message]);
+        }
+
+        /** @var Ticket $unassignedTicket */
+        $unassignedTicket = $outcome['ticket'];
+        /** @var ?User $previousTech */
+        $previousTech = $outcome['previous_tech'];
+
+        $ticketCode = 'TCK-' . str_pad((string) $unassignedTicket->id, 4, '0', STR_PAD_LEFT);
+        $techName = $previousTech?->name ?? 'Technician';
+
+        if ($previousTech !== null && Schema::hasTable('notifications')) {
+            $previousTech->notify(new TicketActivityNotification(
+                ticketId: $unassignedTicket->id,
+                ticketCode: $ticketCode,
+                title: "Ticket {$ticketCode} Unassigned by Admin",
+                message: "Administration reclaimed {$ticketCode} from your active workspace and returned it to the Open queue.",
+                type: 'warning',
+                url: route('tech.workspace'),
+            ));
+        }
+
+        return redirect()->route('admin.dashboard')
+            ->with('success', "Ticket {$ticketCode} unassigned from {$techName} and returned to the Open queue.");
+    }
+
+    /**
+     * 1b. Admin Resolved Archive (Cross-Tenant Audit, Filtering & Worklog Inspection)
+     */
+    public function resolvedTickets(Request $request): View
+    {
+        $companyId = $request->filled('company_id') ? (int) $request->query('company_id') : null;
+        $techId = $request->filled('tech_id') ? (int) $request->query('tech_id') : null;
+        $slaFilter = (string) $request->query('sla', '');
+        if (! in_array($slaFilter, ['met', 'breached'], true)) {
+            $slaFilter = '';
+        }
+        $search = trim((string) $request->query('q', ''));
+
+        $query = Ticket::with(['company', 'asset', 'technician'])
+            ->where('status', 'Resolved');
+
+        if ($companyId !== null && $companyId > 0) {
+            $query->where('company_id', $companyId);
+        }
+
+        if ($techId !== null && $techId > 0) {
+            $query->where('tech_id', $techId);
+        }
+
+        if ($slaFilter === 'met') {
+            $query->where('sla_breached', false);
+        } elseif ($slaFilter === 'breached') {
+            $query->where('sla_breached', true);
+        }
+
+        if ($search !== '') {
+            $numericId = null;
+            if (preg_match('/^tck-?0*(\d+)$/i', $search, $matches)) {
+                $numericId = (int) $matches[1];
+            } elseif (ctype_digit($search)) {
+                $numericId = (int) ltrim($search, '0') ?: 0;
+            }
+
+            $isBarePrefix = (bool) preg_match('/^tck-?$/i', $search);
+            $escapedLike = addcslashes($search, '%_\\');
+
+            $query->where(function ($sub) use ($escapedLike, $numericId, $isBarePrefix): void {
+                $sub->where('description', 'like', "%{$escapedLike}%")
+                    ->orWhere('root_cause', 'like', "%{$escapedLike}%");
+
+                if ($numericId !== null && $numericId > 0) {
+                    $sub->orWhere('id', $numericId);
+                } elseif ($isBarePrefix) {
+                    $sub->orWhereNotNull('id');
+                }
+            });
+        }
+
+        // Compute DB-agnostic PHP summary metrics across the matching resolved set
+        $metricRows = (clone $query)->get([
+            'id',
+            'sla_breached',
+            'created_at',
+            'assigned_at',
+            'resolved_at',
+        ]);
+
+        $totalResolved = $metricRows->count();
+        $slaBreachedResolvedCount = $metricRows->where('sla_breached', true)->count();
+        $slaMetResolvedCount = max(0, $totalResolved - $slaBreachedResolvedCount);
+
+        $slaComplianceRate = $totalResolved > 0
+            ? round(($slaMetResolvedCount / $totalResolved) * 100, 1)
+            : 100.0;
+
+        $resolvedDurations = $metricRows
+            ->filter(fn (Ticket $ticket) => $ticket->resolved_at !== null)
+            ->map(function (Ticket $ticket): int {
+                $start = $ticket->assigned_at ?? $ticket->created_at;
+
+                return $start ? max(1, (int) round($start->diffInMinutes($ticket->resolved_at, false))) : 0;
+            })
+            ->filter(fn (int $mins) => $mins > 0);
+
+        $avgResolutionTime = $resolvedDurations->isNotEmpty()
+            ? $this->formatDuration((int) round($resolvedDurations->avg()))
+            : 'N/A';
+
+        $resolvedTickets = $query
+            ->orderByDesc('resolved_at')
+            ->orderByDesc('updated_at')
+            ->paginate(15)
+            ->withQueryString();
+
+        $companies = Company::orderBy('name')->get();
+        $technicians = User::where('role', 'tech')->orderBy('name')->get();
+        $hasActiveFilters = ($companyId !== null && $companyId > 0)
+            || ($techId !== null && $techId > 0)
+            || ($slaFilter !== '')
+            || ($search !== '');
+
+        return view('admin.resolved-tickets', compact(
+            'resolvedTickets',
+            'totalResolved',
+            'slaMetResolvedCount',
+            'slaBreachedResolvedCount',
+            'slaComplianceRate',
+            'avgResolutionTime',
+            'companies',
+            'technicians',
+            'companyId',
+            'techId',
+            'slaFilter',
+            'search',
+            'hasActiveFilters'
+        ));
+    }
+
+    /**
      * 2. Companies Management
      */
     public function companies(): View
     {
-        $companies = Company::withCount(['assets', 'users', 'tickets'])
+        $companies = Company::withCount([
+            'assets',
+            'users',
+            'tickets',
+            'users as client_users_count' => fn ($query) => $query->where('role', 'client'),
+        ])
             ->orderByRaw("CASE contract_tier WHEN 'Gold' THEN 1 WHEN 'Silver' THEN 2 ELSE 3 END ASC")
             ->orderBy('name')
             ->get();
@@ -204,29 +391,94 @@ class AdminController extends Controller
     public function storeCompany(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name'                 => ['required', 'string', 'max:255', 'unique:companies,name'],
-            'contract_tier'        => ['required', Rule::in(['Gold', 'Silver', 'Bronze'])],
-            'sla_response_minutes' => ['required', 'integer', 'min:5', 'max:10080'],
+            'name'          => ['required', 'string', 'max:255', 'unique:companies,name'],
+            'contract_tier' => ['required', Rule::in(['Gold', 'Silver', 'Bronze'])],
         ]);
 
-        $company = Company::create($validated);
+        $slaMinutes = Company::slaForTier($validated['contract_tier']);
+
+        $company = Company::create([
+            'name'                 => $validated['name'],
+            'contract_tier'        => $validated['contract_tier'],
+            'sla_response_minutes' => $slaMinutes,
+        ]);
 
         return redirect()->route('admin.companies.index')
-            ->with('success', "Tenant organization \"{$company->name}\" onboarded under {$company->contract_tier} SLA.");
+            ->with('success', "Tenant organization \"{$company->name}\" onboarded under {$company->contract_tier} SLA ({$slaMinutes}m).");
     }
 
     public function updateCompany(Request $request, Company $company): RedirectResponse
     {
         $validated = $request->validate([
-            'name'                 => ['required', 'string', 'max:255', Rule::unique('companies', 'name')->ignore($company->id)],
-            'contract_tier'        => ['required', Rule::in(['Gold', 'Silver', 'Bronze'])],
-            'sla_response_minutes' => ['required', 'integer', 'min:5', 'max:10080'],
+            'name'          => ['required', 'string', 'max:255', Rule::unique('companies', 'name')->ignore($company->id)],
+            'contract_tier' => ['required', Rule::in(['Gold', 'Silver', 'Bronze'])],
         ]);
 
-        $company->update($validated);
+        $slaMinutes = Company::slaForTier($validated['contract_tier']);
+
+        $company->update([
+            'name'                 => $validated['name'],
+            'contract_tier'        => $validated['contract_tier'],
+            'sla_response_minutes' => $slaMinutes,
+        ]);
 
         return redirect()->route('admin.companies.index')
-            ->with('success', "Company \"{$company->name}\" updated successfully.");
+            ->with('success', "Company \"{$company->name}\" updated to {$company->contract_tier} SLA ({$slaMinutes}m).");
+    }
+
+    /**
+     * Offboard & Delete a Company + Cascade Client Accounts, Active Sessions, Assets & Tickets.
+     */
+    public function destroyCompany(Company $company): RedirectResponse
+    {
+        $summary = DB::transaction(function () use ($company): array {
+            $clientIds = User::where('company_id', $company->id)
+                ->where('role', 'client')
+                ->pluck('id')
+                ->all();
+
+            if (! empty($clientIds) && Schema::hasTable('sessions')) {
+                DB::table('sessions')->whereIn('user_id', $clientIds)->delete();
+            }
+
+            if (! empty($clientIds) && Schema::hasTable('notifications')) {
+                DB::table('notifications')
+                    ->where('notifiable_type', User::class)
+                    ->whereIn('notifiable_id', $clientIds)
+                    ->delete();
+            }
+
+            // Strict FK-safe deletion order (avoids MySQL 1451 & unlocks any tech working on company tickets)
+            $ticketsDeleted = Ticket::where('company_id', $company->id)->count();
+            Ticket::where('company_id', $company->id)->delete();
+            if (! empty($clientIds)) {
+                Ticket::whereIn('client_id', $clientIds)->delete();
+            }
+
+            $assetsDeleted = Asset::where('company_id', $company->id)->count();
+            Asset::where('company_id', $company->id)->delete();
+
+            $clientsDeleted = count($clientIds);
+            if (! empty($clientIds)) {
+                User::whereIn('id', $clientIds)->delete();
+            }
+
+            $companyName = $company->name;
+            $company->delete();
+
+            return [
+                'name'    => $companyName,
+                'clients' => $clientsDeleted,
+                'assets'  => $assetsDeleted,
+                'tickets' => $ticketsDeleted,
+            ];
+        });
+
+        return redirect()->route('admin.companies.index')
+            ->with(
+                'success',
+                "Company \"{$summary['name']}\" offboarded: {$summary['clients']} client account(s), {$summary['assets']} asset(s), and {$summary['tickets']} ticket(s) permanently deleted and active client sessions terminated."
+            );
     }
 
     /**

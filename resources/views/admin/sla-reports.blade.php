@@ -261,7 +261,7 @@
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-mono tabular-nums text-xs font-semibold border {{ $pMeta['pill'] }} print-badge">
                                     <span class="w-1.5 h-1.5 rounded-full {{ $pMeta['dot'] }} no-print"></span>
-                                    {{ $entry['priority'] }}
+                                    <span>{{ $entry['priority'] }} &middot; {{ $entry['ticket']->priority_score }}/27</span>
                                 </span>
                             </td>
 

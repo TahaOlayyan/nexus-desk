@@ -191,9 +191,9 @@
                             <span class="font-mono tabular-nums text-base font-bold px-3.5 py-1.5 rounded-xl bg-teal-400/14 text-teal-200 border border-teal-400/30 shadow-[0_0_18px_rgba(45,212,191,0.12)]">
                                 {{ $ticketCode }}
                             </span>
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border {{ $priorityMeta['badge'] }}">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-mono tabular-nums text-xs font-semibold border {{ $priorityMeta['badge'] }}">
                                 <span class="w-1.5 h-1.5 rounded-full {{ $priorityMeta['dot'] }}"></span>
-                                {{ $priorityMeta['label'] }}
+                                <span>{{ $activeTicket->priority }} &middot; {{ $activeTicket->priority_score }}/27</span>
                             </span>
                             <span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.07] text-slate-200 border border-white/12">
                                 {{ $activeTicket->category }}
@@ -398,8 +398,17 @@
                                 </span>
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono tabular-nums text-[11px] font-semibold border {{ $pMeta['pill'] }}">
                                     <span class="w-1.5 h-1.5 rounded-full {{ $pMeta['dot'] }}"></span>
-                                    {{ $ticket->priority }}
+                                    <span>{{ $ticket->priority }} &middot; {{ $ticket->priority_score }}/27</span>
                                 </span>
+                                @if($ticket->aging_bonus > 0)
+                                    <span
+                                        title="Effective Dispatch Score: {{ $ticket->effective_score }} (Base {{ $ticket->priority_score }} + {{ $ticket->aging_bonus }} SLA Aging)"
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono tabular-nums text-[11px] font-semibold bg-teal-400/12 text-teal-200 border border-teal-400/25"
+                                    >
+                                        <i data-lucide="trending-up" class="w-3 h-3 text-teal-300"></i>
+                                        <span>+{{ $ticket->aging_bonus }} aging</span>
+                                    </span>
+                                @endif
                                 <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-white/[0.07] text-slate-200 border border-white/12">
                                     {{ $ticket->category }}
                                 </span>
